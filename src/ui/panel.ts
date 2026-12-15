@@ -1,6 +1,7 @@
 import { addStyle, domReady, h, hydrationCommitted } from '../core/dom';
 import type { Feature, FeatureContext, FeatureRegistry } from '../core/features';
 import { DEFAULTS, type Settings } from '../core/settings';
+import { injectGuideEntry } from './guide-entry';
 import { button, checkGroup, comboBox, keyCapture, slider, textInput, toggleSwitch, type Control } from './controls';
 import { SECTIONS, type Field } from './fields';
 import { icon, seraphimMark, type IconName } from './icons';
@@ -407,6 +408,7 @@ export function settingsPanel(registry: FeatureRegistry): Feature {
                 if (!entry.isConnected) {
                     document.querySelector(TITLE_BAR_SLOT)?.prepend(entry);
                 }
+                injectGuideEntry(entry.title, () => bus.emit('panel:toggle', {}));
             };
             inject();
             new MutationObserver(inject).observe(document.body, { childList: true, subtree: true });

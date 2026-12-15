@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.5.1
+// @version      0.5.2
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT
@@ -657,7 +657,7 @@
       document.addEventListener("pointerlockchange", () => setActive(!!document.pointerLockElement && usable()));
       document.addEventListener("pointerlockerror", () => toast("Could not capture the mouse", "Click the game and try again."));
       const onStreamClick = (e) => {
-        if (usable() && !state.mkbActive && e.button === 0 && !e.target.closest("#seraphim-panel, #seraphim-guide-entry")) {
+        if (usable() && !state.mkbActive && e.button === 0 && !e.target.closest("#seraphim-panel, .seraphim-guide-entry")) {
           lock().catch((err) => log.warn("pointer lock failed", `${err?.name}: ${err?.message}`));
         }
       };
@@ -2099,7 +2099,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   };
   function seraphimMark() {
     const template = document.createElement("template");
-    template.innerHTML = '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + '<path d="M22.2 9.3C21 7.3 18.8 6 16 6c-3.6 0-6.2 2-6.2 4.9 0 3 2.6 4.1 6.2 4.9 3.8.8 6.4 2.1 6.4 5.3 0 3-2.7 4.9-6.4 4.9-3 0-5.4-1.4-6.4-3.5"/>' + "</svg>";
+    template.innerHTML = '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + '<path fill="none" d="M22.2 9.3C21 7.3 18.8 6 16 6c-3.6 0-6.2 2-6.2 4.9 0 3 2.6 4.1 6.2 4.9 3.8.8 6.4 2.1 6.4 5.3 0 3-2.7 4.9-6.4 4.9-3 0-5.4-1.4-6.4-3.5"/>' + "</svg>";
     return template.content.firstElementChild;
   }
   function icon(name, className = "sx-icon") {
@@ -2108,6 +2108,42 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     span.setAttribute("aria-hidden", "true");
     span.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`;
     return span;
+  }
+
+  // src/ui/guide-entry.ts
+  var GUIDE_ENTRY_CLASS = "seraphim-guide-entry";
+  function findBars() {
+    if (!document.getElementById("guide-jump-landing-page")) {
+      return [];
+    }
+    return [...document.querySelectorAll("div.flex.min-w-full.items-center")].filter((bar) => bar.querySelectorAll(":scope > .shrink-0 button").length >= 3);
+  }
+  function build(template, title, onClick) {
+    const wrapper = template.cloneNode(true);
+    wrapper.classList.add(GUIDE_ENTRY_CLASS);
+    const button = wrapper.querySelector("button");
+    button.setAttribute("aria-label", "Seraphim");
+    button.title = title;
+    button.removeAttribute("aria-pressed");
+    button.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    });
+    const oldIcon = button.querySelector("svg");
+    const mark = seraphimMark();
+    oldIcon?.getAttribute("class") && mark.setAttribute("class", oldIcon.getAttribute("class"));
+    oldIcon ? oldIcon.replaceWith(mark) : button.append(mark);
+    return wrapper;
+  }
+  function injectGuideEntry(title, onClick) {
+    for (const bar of findBars()) {
+      if (bar.querySelector(`.${GUIDE_ENTRY_CLASS}`)) {
+        continue;
+      }
+      const template = [...bar.children].reverse().find((c) => c.querySelector("button"));
+      template?.after(build(template, title, onClick));
+    }
   }
 
   // src/ui/controls.ts
@@ -3484,7 +3520,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const binds = this.#ctx.settings.get("keybinds");
       const shortcut = (key, what) => h("div", { class: "sx-row sx-row-plain" }, h("kbd", null, key), h("span", null, what));
       return [
-        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.5.1"}`)),
+        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.5.2"}`)),
         h("h3", { class: "sx-group-title" }, "Shortcuts"),
         h("div", { class: "sx-group" }, ...[
           ["panel", "Open or close this panel"],
@@ -3539,6 +3575,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
           if (!entry.isConnected) {
             document.querySelector(TITLE_BAR_SLOT)?.prepend(entry);
           }
+          injectGuideEntry(entry.title, () => bus.emit("panel:toggle", {}));
         };
         inject();
         new MutationObserver(inject).observe(document.body, { childList: true, subtree: true });
@@ -3563,12 +3600,12 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     const state = { peer: null, video: null, regions: [], capturingKey: false, nativeMkb: false, mkbActive: false };
     const registry = new FeatureRegistry;
     registry.add(userAgent, peerConnection, streamRequests, region, streamWatch, video, stats, shortcuts, mkb, settingsPanel(registry));
-    window.Seraphim = { version: "0.5.1", settings, registry, state, bus };
+    window.Seraphim = { version: "0.5.2", settings, registry, state, bus };
     registry.installAll({ win: window, settings, bus, state }).then((statuses) => {
       if (territory === "stuck") {
         registry.fail("region", "the browser did not keep the territory cookie; check that cookies are allowed for play.xbox.com");
       }
-      log.info(`v${"0.5.1"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
+      log.info(`v${"0.5.2"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
     });
   }
   if ((window.location.hostname === "play.xbox.com" || dev) && window.top === window) {

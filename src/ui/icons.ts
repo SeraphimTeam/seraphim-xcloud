@@ -45,7 +45,7 @@ export type IconName = keyof typeof PATHS;
 export function seraphimMark(): SVGSVGElement {
     const template = document.createElement('template');
     template.innerHTML = '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
-        + '<path d="M22.2 9.3C21 7.3 18.8 6 16 6c-3.6 0-6.2 2-6.2 4.9 0 3 2.6 4.1 6.2 4.9 3.8.8 6.4 2.1 6.4 5.3 0 3-2.7 4.9-6.4 4.9-3 0-5.4-1.4-6.4-3.5"/>'
+        + '<path fill="none" d="M22.2 9.3C21 7.3 18.8 6 16 6c-3.6 0-6.2 2-6.2 4.9 0 3 2.6 4.1 6.2 4.9 3.8.8 6.4 2.1 6.4 5.3 0 3-2.7 4.9-6.4 4.9-3 0-5.4-1.4-6.4-3.5"/>'
         + '</svg>';
     return template.content.firstElementChild as SVGSVGElement;
 }

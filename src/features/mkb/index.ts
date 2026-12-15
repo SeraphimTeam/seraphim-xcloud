@@ -109,7 +109,7 @@ export const mkb: Feature = {
         document.addEventListener('pointerlockerror', () => toast('Could not capture the mouse', 'Click the game and try again.'));
 
         const onStreamClick = (e: MouseEvent) => {
-            if (usable() && !state.mkbActive && e.button === 0 && !(e.target as Element).closest('#seraphim-panel, #seraphim-guide-entry')) {
+            if (usable() && !state.mkbActive && e.button === 0 && !(e.target as Element).closest('#seraphim-panel, .seraphim-guide-entry')) {
                 lock().catch(err => log.warn('pointer lock failed', `${err?.name}: ${err?.message}`));
             }
         };

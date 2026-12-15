@@ -263,7 +263,8 @@
 }
 
 #seraphim-panel .sx-hint {
-    margin: 10px 4px 0;
+    flex: 1;
+    margin: 0 4px;
     color: var(--sx-text-3);
     font-size: 12px;
     line-height: 16px;
@@ -295,6 +296,7 @@
 #seraphim-panel .sx-footer {
     display: flex;
     flex: none;
+    align-items: center;
     justify-content: flex-end;
     gap: 8px;
     padding: 10px 12px;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.3.0
+// @version      0.3.1
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT
@@ -1705,558 +1705,560 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   ];
 
   // src/ui/panel.css
-  var panel_default = `\r
-#seraphim-panel,\r
-#seraphim-entry {\r
-    --sx-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;\r
-    --sx-font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;\r
-\r
-    --sx-text-1: #ffffff;\r
-    --sx-text-2: rgba(255, 255, 255, 0.786);\r
-    --sx-text-3: rgba(255, 255, 255, 0.544);\r
-    --sx-text-disabled: rgba(255, 255, 255, 0.363);\r
-    --sx-text-on-accent: #000000;\r
-\r
-    --sx-accent: #60cdff;\r
-    --sx-accent-hover: #5bb8e6;\r
-    --sx-accent-press: #56a4cc;\r
-\r
-    --sx-control: rgba(255, 255, 255, 0.0605);\r
-    --sx-control-hover: rgba(255, 255, 255, 0.0837);\r
-    --sx-control-press: rgba(255, 255, 255, 0.0326);\r
-    --sx-control-stroke: rgba(255, 255, 255, 0.0698);\r
-    --sx-control-stroke-bottom: rgba(255, 255, 255, 0.0465);\r
-    --sx-control-strong: rgba(255, 255, 255, 0.544);\r
-    --sx-subtle-hover: rgba(255, 255, 255, 0.0605);\r
-    --sx-subtle-press: rgba(255, 255, 255, 0.0419);\r
-\r
-    --sx-card: rgba(255, 255, 255, 0.0512);\r
-    --sx-card-hover: rgba(255, 255, 255, 0.0698);\r
-    --sx-card-stroke: rgba(0, 0, 0, 0.1);\r
-    --sx-layer: rgba(58, 58, 58, 0.3);\r
-    --sx-layer-stroke: rgba(255, 255, 255, 0.0535);\r
-    --sx-divider: rgba(255, 255, 255, 0.0837);\r
-\r
-    --sx-radius-control: 4px;\r
-    --sx-radius-overlay: 8px;\r
-    --sx-ease: cubic-bezier(0, 0, 0, 1);\r
-}\r
-\r
-#seraphim-entry {\r
-    display: inline-grid;\r
-    place-items: center;\r
-    flex: none;\r
-    width: 38px;\r
-    height: 38px;\r
-    margin: 0;\r
-    padding: 0;\r
-    border: 0;\r
-    border-radius: 9999px;\r
-    background: transparent;\r
-    color: #fff;\r
-    cursor: pointer;\r
-    outline: none;\r
-    transition: background 0.15s;\r
-}\r
-#seraphim-entry:hover {\r
-    background: linear-gradient(180deg, #484e58 0%, #25282c 100%);\r
-}\r
-#seraphim-entry:active {\r
-    background: linear-gradient(180deg, rgba(72, 78, 88, 0.6) 0%, rgba(37, 40, 44, 0.6) 100%);\r
-}\r
-#seraphim-entry:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }\r
-#seraphim-entry svg { display: block; }\r
-\r
-#seraphim-panel {\r
-    box-sizing: border-box;\r
-    position: fixed;\r
-    z-index: 2147483600;\r
-    display: flex;\r
-    flex-direction: column;\r
-    max-height: min(680px, calc(100vh - 24px));\r
-    overflow: hidden;\r
-    color-scheme: dark;\r
-    border: 1px solid rgba(255, 255, 255, 0.0837);\r
-    border-radius: var(--sx-radius-overlay);\r
-    background: rgba(40, 40, 40, 0.8);\r
-    backdrop-filter: blur(30px) saturate(140%);\r
-    -webkit-backdrop-filter: blur(30px) saturate(140%);\r
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.2);\r
-    color: var(--sx-text-1);\r
-    font: 400 14px/20px var(--sx-font);\r
-    text-align: left;\r
-    letter-spacing: normal;\r
-    overscroll-behavior: contain;\r
-    outline: none;\r
-    animation: sx-open 0.25s var(--sx-ease);\r
-}\r
-\r
-@keyframes sx-open {\r
-    from { opacity: 0; transform: translateY(-8px); }\r
-}\r
-\r
-#seraphim-panel *,\r
-#seraphim-panel *::before,\r
-#seraphim-panel *::after {\r
-    box-sizing: border-box;\r
-}\r
-\r
-#seraphim-panel.sx-dragging {\r
-    user-select: none;\r
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.2);\r
-}\r
-\r
-#seraphim-panel button,\r
-#seraphim-panel select,\r
-#seraphim-panel input {\r
-    font: inherit;\r
-    color: inherit;\r
-    margin: 0;\r
-}\r
-\r
-#seraphim-panel .sx-icon,\r
-#seraphim-panel .sx-row-icon,\r
-#seraphim-panel .sx-infobar-icon,\r
-#seraphim-panel .sx-combo-chevron {\r
-    display: inline-block;\r
-    flex: none;\r
-    line-height: 0;\r
-}\r
-\r
-#seraphim-panel .sx-header {\r
-    display: flex;\r
-    flex: none;\r
-    align-items: center;\r
-    gap: 10px;\r
-    height: 44px;\r
-    padding: 0 6px 0 14px;\r
-    cursor: grab;\r
-    touch-action: none;\r
-}\r
-#seraphim-panel.sx-dragging .sx-header { cursor: grabbing; }\r
-#seraphim-panel .sx-title { font-weight: 600; }\r
-#seraphim-panel .sx-header-spacer { flex: 1; }\r
-\r
-#seraphim-panel .sx-icon-button {\r
-    display: grid;\r
-    place-items: center;\r
-    width: 32px;\r
-    height: 32px;\r
-    border: 0;\r
-    border-radius: var(--sx-radius-control);\r
-    background: transparent;\r
-    color: var(--sx-text-2);\r
-    cursor: default;\r
-    transition: background 0.083s;\r
-}\r
-#seraphim-panel .sx-icon-button .sx-icon { width: 14px; height: 14px; }\r
-#seraphim-panel .sx-icon-button:hover { background: var(--sx-subtle-hover); color: var(--sx-text-1); }\r
-#seraphim-panel .sx-icon-button:active { background: var(--sx-subtle-press); }\r
-#seraphim-panel .sx-icon-button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }\r
-\r
-#seraphim-panel .sx-tabs {\r
-    display: flex;\r
-    flex: none;\r
-    align-items: stretch;\r
-    gap: 2px;\r
-    padding: 0 8px;\r
-    border-bottom: 1px solid var(--sx-divider);\r
-}\r
-\r
-#seraphim-panel .sx-tab {\r
-    position: relative;\r
-    height: 40px;\r
-    padding: 0 10px;\r
-    border: 0;\r
-    border-radius: var(--sx-radius-control) var(--sx-radius-control) 0 0;\r
-    background: transparent;\r
-    color: var(--sx-text-2);\r
-    white-space: nowrap;\r
-    cursor: default;\r
-    transition: background 0.083s, color 0.083s;\r
-}\r
-#seraphim-panel .sx-tab:hover { background: var(--sx-subtle-hover); color: var(--sx-text-1); }\r
-#seraphim-panel .sx-tab:active { background: var(--sx-subtle-press); }\r
-#seraphim-panel .sx-tab[aria-selected=true] { color: var(--sx-text-1); font-weight: 600; }\r
-#seraphim-panel .sx-tab[aria-selected=true]::after {\r
-    content: "";\r
-    position: absolute;\r
-    left: 50%;\r
-    bottom: 0;\r
-    width: 16px;\r
-    height: 3px;\r
-    margin-left: -8px;\r
-    border-radius: 2px;\r
-    background: var(--sx-accent);\r
-    animation: sx-pill 0.2s var(--sx-ease);\r
-}\r
-@keyframes sx-pill { from { transform: scaleX(0); } }\r
-#seraphim-panel .sx-tab:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }\r
-#seraphim-panel .sx-tab-icon { margin-left: auto; padding: 0 9px; }\r
-#seraphim-panel .sx-tab-icon .sx-icon { width: 18px; height: 18px; vertical-align: middle; }\r
-\r
-#seraphim-panel .sx-scroll {\r
-    flex: 1;\r
-    min-height: 0;\r
-    overflow-y: auto;\r
-    padding: 4px 12px 14px;\r
-    overscroll-behavior: contain;\r
-    scrollbar-width: thin;\r
-    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;\r
-}\r
-\r
-@property --sx-fade-above { syntax: "<length>"; inherits: false; initial-value: 0px; }\r
-@property --sx-fade-below { syntax: "<length>"; inherits: false; initial-value: 0px; }\r
-#seraphim-panel .sx-scroll {\r
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sx-fade-above), #000 calc(100% - var(--sx-fade-below)), transparent 100%);\r
-    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sx-fade-above), #000 calc(100% - var(--sx-fade-below)), transparent 100%);\r
-    transition: --sx-fade-above 0.2s var(--sx-ease), --sx-fade-below 0.2s var(--sx-ease);\r
-}\r
-#seraphim-panel .sx-scroll[data-more-above] { --sx-fade-above: 32px; }\r
-#seraphim-panel .sx-scroll[data-more-below] { --sx-fade-below: 40px; }\r
-\r
-#seraphim-panel .sx-group-title {\r
-    margin: 14px 4px 6px;\r
-    color: var(--sx-text-2);\r
-    font: 600 12px/16px var(--sx-font);\r
-}\r
-\r
-#seraphim-panel .sx-group {\r
-    border: 1px solid var(--sx-card-stroke);\r
-    border-radius: var(--sx-radius-control);\r
-    background: var(--sx-card);\r
-}\r
-\r
-#seraphim-panel .sx-row {\r
-    display: grid;\r
-    grid-template-columns: 16px minmax(0, 1fr) auto;\r
-    align-items: center;\r
-    column-gap: 12px;\r
-    min-height: 48px;\r
-    padding: 8px 12px 8px 14px;\r
-}\r
-#seraphim-panel .sx-row + .sx-row { border-top: 1px solid var(--sx-divider); }\r
-\r
-#seraphim-panel .sx-row-icon { grid-column: 1; grid-row: 1; width: 16px; height: 16px; color: var(--sx-text-2); }\r
-#seraphim-panel .sx-row-label {\r
-    grid-column: 2;\r
-    grid-row: 1;\r
-    display: flex;\r
-    flex-wrap: wrap;\r
-    align-items: center;\r
-    gap: 2px 8px;\r
-    min-width: 0;\r
-}\r
-#seraphim-panel .sx-row > .sx-combo,\r
-#seraphim-panel .sx-row > .sx-toggle { grid-column: 3; grid-row: 1; }\r
-#seraphim-panel .sx-row-note {\r
-    grid-column: 2 / 4;\r
-    grid-row: 2;\r
-    margin-top: 2px;\r
-    color: var(--sx-text-3);\r
-    font-size: 12px;\r
-    line-height: 16px;\r
-}\r
-\r
-#seraphim-panel .sx-row[data-changed] .sx-row-icon { color: var(--sx-accent); }\r
-\r
-#seraphim-panel .sx-tag {\r
-    padding: 0 6px;\r
-    border-radius: 10px;\r
-    background: rgba(252, 225, 0, 0.12);\r
-    color: #fce100;\r
-    font-size: 11px;\r
-    line-height: 16px;\r
-}\r
-\r
-#seraphim-panel .sx-hint {\r
-    margin: 10px 4px 0;\r
-    color: var(--sx-text-3);\r
-    font-size: 12px;\r
-    line-height: 16px;\r
-}\r
-\r
-#seraphim-panel .sx-row[data-kind=range] .sx-slider { display: contents; }\r
-#seraphim-panel .sx-row[data-kind=range] .sx-slider-value { grid-column: 3; grid-row: 1; }\r
-#seraphim-panel .sx-row[data-kind=range] .sx-slider-input {\r
-    grid-column: 2 / 4;\r
-    grid-row: 2;\r
-    width: 100%;\r
-    margin: 6px 0 2px;\r
-}\r
-#seraphim-panel .sx-row[data-kind=range] .sx-row-note { grid-row: 3; }\r
-\r
-#seraphim-panel .sx-row[data-kind=multi] .sx-checks {\r
-    grid-column: 2 / 4;\r
-    grid-row: 3;\r
-    margin-top: 6px;\r
-}\r
-\r
-#seraphim-panel .sx-row-plain {\r
-    display: flex;\r
-    gap: 12px;\r
-    min-height: 40px;\r
-    color: var(--sx-text-2);\r
-}\r
-\r
-#seraphim-panel .sx-footer {\r
-    display: flex;\r
-    flex: none;\r
-    justify-content: flex-end;\r
-    gap: 8px;\r
-    padding: 10px 12px;\r
-    border-top: 1px solid var(--sx-divider);\r
-    background: rgba(32, 32, 32, 0.5);\r
-}\r
-#seraphim-panel .sx-footer:empty { display: none; }\r
-\r
-#seraphim-panel .sx-combo {\r
-    position: relative;\r
-    display: inline-flex;\r
-    width: 150px;\r
-    max-width: 100%;\r
-}\r
-#seraphim-panel .sx-combo-input {\r
-    appearance: none;\r
-    width: 100%;\r
-    height: 32px;\r
-    padding: 0 36px 0 11px;\r
-    border: 1px solid var(--sx-control-stroke);\r
-    border-bottom-color: var(--sx-control-stroke-bottom);\r
-    border-radius: var(--sx-radius-control);\r
-    background: var(--sx-control);\r
-    color: var(--sx-text-1);\r
-    font-size: 14px;\r
-    line-height: 20px;\r
-    text-overflow: ellipsis;\r
-    cursor: default;\r
-    transition: background 0.083s;\r
-}\r
-#seraphim-panel .sx-combo-input:hover { background: var(--sx-control-hover); }\r
-#seraphim-panel .sx-combo-input:active { background: var(--sx-control-press); }\r
-#seraphim-panel .sx-combo-input:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }\r
-#seraphim-panel .sx-combo-input option { background: #2c2c2c; color: #fff; }\r
-#seraphim-panel .sx-combo-chevron {\r
-    position: absolute;\r
-    top: 50%;\r
-    right: 11px;\r
-    width: 14px;\r
-    height: 14px;\r
-    margin-top: -7px;\r
-    color: var(--sx-text-2);\r
-    pointer-events: none;\r
-}\r
-\r
-#seraphim-panel .sx-toggle {\r
-    display: inline-flex;\r
-    align-items: center;\r
-    gap: 12px;\r
-    cursor: default;\r
-}\r
-#seraphim-panel .sx-toggle-state { display: none; }\r
-\r
-#seraphim-panel .sx-toggle-input {\r
-    appearance: none;\r
-    position: relative;\r
-    flex: none;\r
-    width: 40px;\r
-    height: 20px;\r
-    border: 1px solid var(--sx-control-strong);\r
-    border-radius: 10px;\r
-    background: rgba(0, 0, 0, 0.1);\r
-    transition: background 0.083s, border-color 0.083s;\r
-}\r
-#seraphim-panel .sx-toggle-input::after {\r
-    content: "";\r
-    position: absolute;\r
-    top: 3px;\r
-    left: 3px;\r
-    width: 12px;\r
-    height: 12px;\r
-    border-radius: 6px;\r
-    background: var(--sx-text-2);\r
-    transition: transform 0.167s var(--sx-ease), width 0.167s var(--sx-ease), height 0.167s var(--sx-ease), top 0.167s var(--sx-ease);\r
-}\r
-#seraphim-panel .sx-toggle-input:hover { background: rgba(255, 255, 255, 0.0419); }\r
-#seraphim-panel .sx-toggle-input:hover::after { width: 14px; height: 14px; top: 2px; }\r
-#seraphim-panel .sx-toggle-input:active::after { width: 17px; }\r
-#seraphim-panel .sx-toggle-input:checked {\r
-    border-color: var(--sx-accent);\r
-    background: var(--sx-accent);\r
-}\r
-#seraphim-panel .sx-toggle-input:checked:hover { background: var(--sx-accent-hover); border-color: var(--sx-accent-hover); }\r
-#seraphim-panel .sx-toggle-input:checked::after {\r
-    background: var(--sx-text-on-accent);\r
-    transform: translateX(20px);\r
-}\r
-#seraphim-panel .sx-toggle-input:checked:hover::after { transform: translateX(18px); }\r
-#seraphim-panel .sx-toggle-input:checked:active::after { transform: translateX(15px); }\r
-#seraphim-panel .sx-toggle-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }\r
-\r
-#seraphim-panel .sx-slider {\r
-    display: flex;\r
-    align-items: center;\r
-    gap: 12px;\r
-}\r
-#seraphim-panel .sx-slider-input {\r
-    --sx-fill: 50%;\r
-    appearance: none;\r
-    width: 180px;\r
-    height: 20px;\r
-    background: transparent;\r
-    cursor: default;\r
-}\r
-#seraphim-panel .sx-slider-input::-webkit-slider-runnable-track {\r
-    height: 4px;\r
-    border-radius: 2px;\r
-    background: linear-gradient(to right, var(--sx-accent) var(--sx-fill), var(--sx-control-strong) var(--sx-fill));\r
-}\r
-#seraphim-panel .sx-slider-input::-moz-range-track {\r
-    height: 4px;\r
-    border-radius: 2px;\r
-    background: linear-gradient(to right, var(--sx-accent) var(--sx-fill), var(--sx-control-strong) var(--sx-fill));\r
-}\r
-#seraphim-panel .sx-slider-input::-webkit-slider-thumb {\r
-    appearance: none;\r
-    width: 20px;\r
-    height: 20px;\r
-    margin-top: -8px;\r
-    border: 1px solid rgba(255, 255, 255, 0.094);\r
-    border-radius: 50%;\r
-    background: radial-gradient(circle, var(--sx-accent) 0 6px, #454545 6.5px);\r
-    transition: background 0.083s;\r
-}\r
-#seraphim-panel .sx-slider-input::-moz-range-thumb {\r
-    width: 20px;\r
-    height: 20px;\r
-    border: 1px solid rgba(255, 255, 255, 0.094);\r
-    border-radius: 50%;\r
-    background: radial-gradient(circle, var(--sx-accent) 0 6px, #454545 6.5px);\r
-}\r
-#seraphim-panel .sx-slider-input:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--sx-accent) 0 7px, #454545 7.5px); }\r
-#seraphim-panel .sx-slider-input:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--sx-accent-press) 0 5px, #454545 5.5px); }\r
-#seraphim-panel .sx-slider-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }\r
-\r
-#seraphim-panel .sx-slider-value {\r
-    min-width: 0;\r
-    color: var(--sx-text-2);\r
-    text-align: right;\r
-    font-variant-numeric: tabular-nums;\r
-}\r
-\r
-#seraphim-panel .sx-checks {\r
-    display: grid;\r
-    grid-template-columns: repeat(2, minmax(0, 1fr));\r
-    gap: 0 12px;\r
-    width: 100%;\r
-}\r
-#seraphim-panel .sx-check {\r
-    display: flex;\r
-    align-items: center;\r
-    gap: 8px;\r
-    min-height: 32px;\r
-    cursor: default;\r
-}\r
-#seraphim-panel .sx-check-input {\r
-    appearance: none;\r
-    flex: none;\r
-    width: 20px;\r
-    height: 20px;\r
-    border: 1px solid var(--sx-control-strong);\r
-    border-radius: var(--sx-radius-control);\r
-    background: rgba(0, 0, 0, 0.1);\r
-    transition: background 0.083s;\r
-}\r
-#seraphim-panel .sx-check-input:hover { background: rgba(255, 255, 255, 0.0419); }\r
-#seraphim-panel .sx-check-input:checked {\r
-    border-color: var(--sx-accent);\r
-    background: var(--sx-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.4l3.3 3.1L15 6.8' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;\r
-}\r
-#seraphim-panel .sx-check-input:checked:hover { background-color: var(--sx-accent-hover); }\r
-#seraphim-panel .sx-check-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }\r
-\r
-#seraphim-panel .sx-button {\r
-    flex: none;\r
-    min-width: 96px;\r
-    height: 32px;\r
-    padding: 0 12px;\r
-    border: 1px solid var(--sx-control-stroke);\r
-    border-bottom-color: var(--sx-control-stroke-bottom);\r
-    border-radius: var(--sx-radius-control);\r
-    background: var(--sx-control);\r
-    color: var(--sx-text-1);\r
-    font-size: 14px;\r
-    cursor: default;\r
-    transition: background 0.083s;\r
-}\r
-#seraphim-panel .sx-button:hover { background: var(--sx-control-hover); }\r
-#seraphim-panel .sx-button:active { background: var(--sx-control-press); color: var(--sx-text-2); }\r
-#seraphim-panel .sx-button-accent {\r
-    border-color: rgba(255, 255, 255, 0.08);\r
-    border-bottom-color: rgba(0, 0, 0, 0.14);\r
-    background: var(--sx-accent);\r
-    color: var(--sx-text-on-accent);\r
-}\r
-#seraphim-panel .sx-button-accent:hover { background: var(--sx-accent-hover); }\r
-#seraphim-panel .sx-button-accent:active { background: var(--sx-accent-press); color: rgba(0, 0, 0, 0.5); }\r
-#seraphim-panel .sx-button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }\r
-#seraphim-panel .sx-button[data-armed] { background: #c42b1c; border-color: #c42b1c; color: #fff; }\r
-\r
-#seraphim-panel .sx-infobar {\r
-    display: flex;\r
-    align-items: center;\r
-    gap: 10px;\r
-    margin-top: 10px;\r
-    padding: 8px 8px 8px 12px;\r
-    border: 1px solid var(--sx-card-stroke);\r
-    border-radius: var(--sx-radius-control);\r
-    background: #433519;\r
-}\r
-#seraphim-panel .sx-infobar-icon { width: 18px; height: 18px; color: #fce100; }\r
-#seraphim-panel .sx-infobar-text {\r
-    display: flex;\r
-    flex: 1;\r
-    flex-wrap: wrap;\r
-    column-gap: 12px;\r
-}\r
-#seraphim-panel .sx-infobar-text strong { font-weight: 600; }\r
-\r
-#seraphim-panel .sx-about-hero {\r
-    margin-top: 10px;\r
-    padding: 14px;\r
-    border: 1px solid var(--sx-card-stroke);\r
-    border-radius: var(--sx-radius-control);\r
-    background: var(--sx-card);\r
-}\r
-#seraphim-panel .sx-about-name { font: 600 16px/22px var(--sx-font-display); }\r
-\r
-#seraphim-panel kbd {\r
-    min-width: 40px;\r
-    padding: 1px 8px;\r
-    border: 1px solid var(--sx-control-stroke);\r
-    border-bottom-width: 2px;\r
-    border-radius: var(--sx-radius-control);\r
-    background: var(--sx-control);\r
-    color: var(--sx-text-1);\r
-    font: 600 12px/18px var(--sx-font);\r
-    text-align: center;\r
-}\r
-\r
-#seraphim-panel .sx-feature { flex-wrap: wrap; align-items: center; color: var(--sx-text-1); }\r
-#seraphim-panel .sx-dot {\r
-    width: 8px;\r
-    height: 8px;\r
-    border-radius: 50%;\r
-    background: var(--sx-text-3);\r
-}\r
-#seraphim-panel .sx-feature[data-state=ok] .sx-dot { background: #6ccb5f; }\r
-#seraphim-panel .sx-feature[data-state=failed] .sx-dot { background: #ff99a4; }\r
-#seraphim-panel .sx-feature-reason {\r
-    flex-basis: 100%;\r
-    padding-left: 20px;\r
-    color: #ff99a4;\r
-    font-size: 12px;\r
-}\r
+  var panel_default = `
+#seraphim-panel,
+#seraphim-entry {
+    --sx-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --sx-font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+
+    --sx-text-1: #ffffff;
+    --sx-text-2: rgba(255, 255, 255, 0.786);
+    --sx-text-3: rgba(255, 255, 255, 0.544);
+    --sx-text-disabled: rgba(255, 255, 255, 0.363);
+    --sx-text-on-accent: #000000;
+
+    --sx-accent: #60cdff;
+    --sx-accent-hover: #5bb8e6;
+    --sx-accent-press: #56a4cc;
+
+    --sx-control: rgba(255, 255, 255, 0.0605);
+    --sx-control-hover: rgba(255, 255, 255, 0.0837);
+    --sx-control-press: rgba(255, 255, 255, 0.0326);
+    --sx-control-stroke: rgba(255, 255, 255, 0.0698);
+    --sx-control-stroke-bottom: rgba(255, 255, 255, 0.0465);
+    --sx-control-strong: rgba(255, 255, 255, 0.544);
+    --sx-subtle-hover: rgba(255, 255, 255, 0.0605);
+    --sx-subtle-press: rgba(255, 255, 255, 0.0419);
+
+    --sx-card: rgba(255, 255, 255, 0.0512);
+    --sx-card-hover: rgba(255, 255, 255, 0.0698);
+    --sx-card-stroke: rgba(0, 0, 0, 0.1);
+    --sx-layer: rgba(58, 58, 58, 0.3);
+    --sx-layer-stroke: rgba(255, 255, 255, 0.0535);
+    --sx-divider: rgba(255, 255, 255, 0.0837);
+
+    --sx-radius-control: 4px;
+    --sx-radius-overlay: 8px;
+    --sx-ease: cubic-bezier(0, 0, 0, 1);
+}
+
+#seraphim-entry {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.15s;
+}
+#seraphim-entry:hover {
+    background: linear-gradient(180deg, #484e58 0%, #25282c 100%);
+}
+#seraphim-entry:active {
+    background: linear-gradient(180deg, rgba(72, 78, 88, 0.6) 0%, rgba(37, 40, 44, 0.6) 100%);
+}
+#seraphim-entry:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#seraphim-entry svg { display: block; }
+
+#seraphim-panel {
+    box-sizing: border-box;
+    position: fixed;
+    z-index: 2147483600;
+    display: flex;
+    flex-direction: column;
+    max-height: min(680px, calc(100vh - 24px));
+    overflow: hidden;
+    color-scheme: dark;
+    border: 1px solid rgba(255, 255, 255, 0.0837);
+    border-radius: var(--sx-radius-overlay);
+    background: rgba(40, 40, 40, 0.8);
+    backdrop-filter: blur(30px) saturate(140%);
+    -webkit-backdrop-filter: blur(30px) saturate(140%);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.2);
+    color: var(--sx-text-1);
+    font: 400 14px/20px var(--sx-font);
+    text-align: left;
+    letter-spacing: normal;
+    overscroll-behavior: contain;
+    outline: none;
+    animation: sx-open 0.25s var(--sx-ease);
+}
+
+@keyframes sx-open {
+    from { opacity: 0; transform: translateY(-8px); }
+}
+
+#seraphim-panel *,
+#seraphim-panel *::before,
+#seraphim-panel *::after {
+    box-sizing: border-box;
+}
+
+#seraphim-panel.sx-dragging {
+    user-select: none;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+#seraphim-panel button,
+#seraphim-panel select,
+#seraphim-panel input {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+}
+
+#seraphim-panel .sx-icon,
+#seraphim-panel .sx-row-icon,
+#seraphim-panel .sx-infobar-icon,
+#seraphim-panel .sx-combo-chevron {
+    display: inline-block;
+    flex: none;
+    line-height: 0;
+}
+
+#seraphim-panel .sx-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 6px 0 14px;
+    cursor: grab;
+    touch-action: none;
+}
+#seraphim-panel.sx-dragging .sx-header { cursor: grabbing; }
+#seraphim-panel .sx-title { font-weight: 600; }
+#seraphim-panel .sx-header-spacer { flex: 1; }
+
+#seraphim-panel .sx-icon-button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--sx-radius-control);
+    background: transparent;
+    color: var(--sx-text-2);
+    cursor: default;
+    transition: background 0.083s;
+}
+#seraphim-panel .sx-icon-button .sx-icon { width: 14px; height: 14px; }
+#seraphim-panel .sx-icon-button:hover { background: var(--sx-subtle-hover); color: var(--sx-text-1); }
+#seraphim-panel .sx-icon-button:active { background: var(--sx-subtle-press); }
+#seraphim-panel .sx-icon-button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+#seraphim-panel .sx-tabs {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--sx-divider);
+}
+
+#seraphim-panel .sx-tab {
+    position: relative;
+    height: 40px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--sx-radius-control) var(--sx-radius-control) 0 0;
+    background: transparent;
+    color: var(--sx-text-2);
+    white-space: nowrap;
+    cursor: default;
+    transition: background 0.083s, color 0.083s;
+}
+#seraphim-panel .sx-tab:hover { background: var(--sx-subtle-hover); color: var(--sx-text-1); }
+#seraphim-panel .sx-tab:active { background: var(--sx-subtle-press); }
+#seraphim-panel .sx-tab[aria-selected=true] { color: var(--sx-text-1); font-weight: 600; }
+#seraphim-panel .sx-tab[aria-selected=true]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 16px;
+    height: 3px;
+    margin-left: -8px;
+    border-radius: 2px;
+    background: var(--sx-accent);
+    animation: sx-pill 0.2s var(--sx-ease);
+}
+@keyframes sx-pill { from { transform: scaleX(0); } }
+#seraphim-panel .sx-tab:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+#seraphim-panel .sx-tab-icon { margin-left: auto; padding: 0 9px; }
+#seraphim-panel .sx-tab-icon .sx-icon { width: 18px; height: 18px; vertical-align: middle; }
+
+#seraphim-panel .sx-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 12px 14px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+@property --sx-fade-above { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sx-fade-below { syntax: "<length>"; inherits: false; initial-value: 0px; }
+#seraphim-panel .sx-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sx-fade-above), #000 calc(100% - var(--sx-fade-below)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sx-fade-above), #000 calc(100% - var(--sx-fade-below)), transparent 100%);
+    transition: --sx-fade-above 0.2s var(--sx-ease), --sx-fade-below 0.2s var(--sx-ease);
+}
+#seraphim-panel .sx-scroll[data-more-above] { --sx-fade-above: 32px; }
+#seraphim-panel .sx-scroll[data-more-below] { --sx-fade-below: 40px; }
+
+#seraphim-panel .sx-group-title {
+    margin: 14px 4px 6px;
+    color: var(--sx-text-2);
+    font: 600 12px/16px var(--sx-font);
+}
+
+#seraphim-panel .sx-group {
+    border: 1px solid var(--sx-card-stroke);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-card);
+}
+
+#seraphim-panel .sx-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 48px;
+    padding: 8px 12px 8px 14px;
+}
+#seraphim-panel .sx-row + .sx-row { border-top: 1px solid var(--sx-divider); }
+
+#seraphim-panel .sx-row-icon { grid-column: 1; grid-row: 1; width: 16px; height: 16px; color: var(--sx-text-2); }
+#seraphim-panel .sx-row-label {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+}
+#seraphim-panel .sx-row > .sx-combo,
+#seraphim-panel .sx-row > .sx-toggle { grid-column: 3; grid-row: 1; }
+#seraphim-panel .sx-row-note {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    margin-top: 2px;
+    color: var(--sx-text-3);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#seraphim-panel .sx-row[data-changed] .sx-row-icon { color: var(--sx-accent); }
+
+#seraphim-panel .sx-tag {
+    padding: 0 6px;
+    border-radius: 10px;
+    background: rgba(252, 225, 0, 0.12);
+    color: #fce100;
+    font-size: 11px;
+    line-height: 16px;
+}
+
+#seraphim-panel .sx-hint {
+    flex: 1;
+    margin: 0 4px;
+    color: var(--sx-text-3);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#seraphim-panel .sx-row[data-kind=range] .sx-slider { display: contents; }
+#seraphim-panel .sx-row[data-kind=range] .sx-slider-value { grid-column: 3; grid-row: 1; }
+#seraphim-panel .sx-row[data-kind=range] .sx-slider-input {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    width: 100%;
+    margin: 6px 0 2px;
+}
+#seraphim-panel .sx-row[data-kind=range] .sx-row-note { grid-row: 3; }
+
+#seraphim-panel .sx-row[data-kind=multi] .sx-checks {
+    grid-column: 2 / 4;
+    grid-row: 3;
+    margin-top: 6px;
+}
+
+#seraphim-panel .sx-row-plain {
+    display: flex;
+    gap: 12px;
+    min-height: 40px;
+    color: var(--sx-text-2);
+}
+
+#seraphim-panel .sx-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--sx-divider);
+    background: rgba(32, 32, 32, 0.5);
+}
+#seraphim-panel .sx-footer:empty { display: none; }
+
+#seraphim-panel .sx-combo {
+    position: relative;
+    display: inline-flex;
+    width: 150px;
+    max-width: 100%;
+}
+#seraphim-panel .sx-combo-input {
+    appearance: none;
+    width: 100%;
+    height: 32px;
+    padding: 0 36px 0 11px;
+    border: 1px solid var(--sx-control-stroke);
+    border-bottom-color: var(--sx-control-stroke-bottom);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-control);
+    color: var(--sx-text-1);
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    cursor: default;
+    transition: background 0.083s;
+}
+#seraphim-panel .sx-combo-input:hover { background: var(--sx-control-hover); }
+#seraphim-panel .sx-combo-input:active { background: var(--sx-control-press); }
+#seraphim-panel .sx-combo-input:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+#seraphim-panel .sx-combo-input option { background: #2c2c2c; color: #fff; }
+#seraphim-panel .sx-combo-chevron {
+    position: absolute;
+    top: 50%;
+    right: 11px;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+    color: var(--sx-text-2);
+    pointer-events: none;
+}
+
+#seraphim-panel .sx-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    cursor: default;
+}
+#seraphim-panel .sx-toggle-state { display: none; }
+
+#seraphim-panel .sx-toggle-input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 20px;
+    border: 1px solid var(--sx-control-strong);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.1);
+    transition: background 0.083s, border-color 0.083s;
+}
+#seraphim-panel .sx-toggle-input::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: var(--sx-text-2);
+    transition: transform 0.167s var(--sx-ease), width 0.167s var(--sx-ease), height 0.167s var(--sx-ease), top 0.167s var(--sx-ease);
+}
+#seraphim-panel .sx-toggle-input:hover { background: rgba(255, 255, 255, 0.0419); }
+#seraphim-panel .sx-toggle-input:hover::after { width: 14px; height: 14px; top: 2px; }
+#seraphim-panel .sx-toggle-input:active::after { width: 17px; }
+#seraphim-panel .sx-toggle-input:checked {
+    border-color: var(--sx-accent);
+    background: var(--sx-accent);
+}
+#seraphim-panel .sx-toggle-input:checked:hover { background: var(--sx-accent-hover); border-color: var(--sx-accent-hover); }
+#seraphim-panel .sx-toggle-input:checked::after {
+    background: var(--sx-text-on-accent);
+    transform: translateX(20px);
+}
+#seraphim-panel .sx-toggle-input:checked:hover::after { transform: translateX(18px); }
+#seraphim-panel .sx-toggle-input:checked:active::after { transform: translateX(15px); }
+#seraphim-panel .sx-toggle-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+#seraphim-panel .sx-slider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+#seraphim-panel .sx-slider-input {
+    --sx-fill: 50%;
+    appearance: none;
+    width: 180px;
+    height: 20px;
+    background: transparent;
+    cursor: default;
+}
+#seraphim-panel .sx-slider-input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--sx-accent) var(--sx-fill), var(--sx-control-strong) var(--sx-fill));
+}
+#seraphim-panel .sx-slider-input::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--sx-accent) var(--sx-fill), var(--sx-control-strong) var(--sx-fill));
+}
+#seraphim-panel .sx-slider-input::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border: 1px solid rgba(255, 255, 255, 0.094);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sx-accent) 0 6px, #454545 6.5px);
+    transition: background 0.083s;
+}
+#seraphim-panel .sx-slider-input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.094);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sx-accent) 0 6px, #454545 6.5px);
+}
+#seraphim-panel .sx-slider-input:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--sx-accent) 0 7px, #454545 7.5px); }
+#seraphim-panel .sx-slider-input:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--sx-accent-press) 0 5px, #454545 5.5px); }
+#seraphim-panel .sx-slider-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+
+#seraphim-panel .sx-slider-value {
+    min-width: 0;
+    color: var(--sx-text-2);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+#seraphim-panel .sx-checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+    width: 100%;
+}
+#seraphim-panel .sx-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: default;
+}
+#seraphim-panel .sx-check-input {
+    appearance: none;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--sx-control-strong);
+    border-radius: var(--sx-radius-control);
+    background: rgba(0, 0, 0, 0.1);
+    transition: background 0.083s;
+}
+#seraphim-panel .sx-check-input:hover { background: rgba(255, 255, 255, 0.0419); }
+#seraphim-panel .sx-check-input:checked {
+    border-color: var(--sx-accent);
+    background: var(--sx-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.4l3.3 3.1L15 6.8' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat;
+}
+#seraphim-panel .sx-check-input:checked:hover { background-color: var(--sx-accent-hover); }
+#seraphim-panel .sx-check-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+#seraphim-panel .sx-button {
+    flex: none;
+    min-width: 96px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--sx-control-stroke);
+    border-bottom-color: var(--sx-control-stroke-bottom);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-control);
+    color: var(--sx-text-1);
+    font-size: 14px;
+    cursor: default;
+    transition: background 0.083s;
+}
+#seraphim-panel .sx-button:hover { background: var(--sx-control-hover); }
+#seraphim-panel .sx-button:active { background: var(--sx-control-press); color: var(--sx-text-2); }
+#seraphim-panel .sx-button-accent {
+    border-color: rgba(255, 255, 255, 0.08);
+    border-bottom-color: rgba(0, 0, 0, 0.14);
+    background: var(--sx-accent);
+    color: var(--sx-text-on-accent);
+}
+#seraphim-panel .sx-button-accent:hover { background: var(--sx-accent-hover); }
+#seraphim-panel .sx-button-accent:active { background: var(--sx-accent-press); color: rgba(0, 0, 0, 0.5); }
+#seraphim-panel .sx-button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+#seraphim-panel .sx-button[data-armed] { background: #c42b1c; border-color: #c42b1c; color: #fff; }
+
+#seraphim-panel .sx-infobar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 8px 8px 8px 12px;
+    border: 1px solid var(--sx-card-stroke);
+    border-radius: var(--sx-radius-control);
+    background: #433519;
+}
+#seraphim-panel .sx-infobar-icon { width: 18px; height: 18px; color: #fce100; }
+#seraphim-panel .sx-infobar-text {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    column-gap: 12px;
+}
+#seraphim-panel .sx-infobar-text strong { font-weight: 600; }
+
+#seraphim-panel .sx-about-hero {
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px solid var(--sx-card-stroke);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-card);
+}
+#seraphim-panel .sx-about-name { font: 600 16px/22px var(--sx-font-display); }
+
+#seraphim-panel kbd {
+    min-width: 40px;
+    padding: 1px 8px;
+    border: 1px solid var(--sx-control-stroke);
+    border-bottom-width: 2px;
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-control);
+    color: var(--sx-text-1);
+    font: 600 12px/18px var(--sx-font);
+    text-align: center;
+}
+
+#seraphim-panel .sx-feature { flex-wrap: wrap; align-items: center; color: var(--sx-text-1); }
+#seraphim-panel .sx-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--sx-text-3);
+}
+#seraphim-panel .sx-feature[data-state=ok] .sx-dot { background: #6ccb5f; }
+#seraphim-panel .sx-feature[data-state=failed] .sx-dot { background: #ff99a4; }
+#seraphim-panel .sx-feature-reason {
+    flex-basis: 100%;
+    padding-left: 20px;
+    color: #ff99a4;
+    font-size: 12px;
+}
 `;
 
   // src/ui/panel.ts
@@ -2438,8 +2440,6 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const nodes = [];
       const info = this.#reloadNotice();
       info && nodes.push(info);
-      const hint = TAB_HINT[section.id];
-      hint && nodes.push(h("p", { class: "sx-hint" }, hint));
       const groups = new Map;
       for (const field of section.fields) {
         groups.set(field.group, [...groups.get(field.group) ?? [], field]);
@@ -2490,7 +2490,8 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         return [button("Show / hide stats (F9)", () => this.#ctx.bus.emit("stats:toggle", {}))];
       }
       if (this.#tab !== "about") {
-        return [];
+        const hint = TAB_HINT[this.#tab];
+        return hint ? [h("p", { class: "sx-hint" }, hint)] : [];
       }
       const reset = button("Reset all settings", () => {
         if (reset.dataset.armed) {
@@ -2512,7 +2513,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const failed = statuses.filter((s) => s.state === "failed");
       const shortcut = (key, what) => h("div", { class: "sx-row sx-row-plain" }, h("kbd", null, key), h("span", null, what));
       return [
-        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.3.0"}`)),
+        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.3.1"}`)),
         h("h3", { class: "sx-group-title" }, "Shortcuts"),
         h("div", { class: "sx-group" }, shortcut("Insert", "Open or close this panel"), shortcut("F9", "Show or hide stats"), shortcut("Esc", "Close this panel while it has focus")),
         h("h3", { class: "sx-group-title" }, failed.length ? `Features (${failed.length} failed)` : `Features (${statuses.length} running)`),
@@ -2594,12 +2595,12 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     const state = { peer: null, video: null, regions: [] };
     const registry = new FeatureRegistry;
     registry.add(peerConnection, streamRequests, region, streamWatch, video, stats, settingsPanel(registry));
-    window.Seraphim = { version: "0.3.0", settings, registry, state, bus };
+    window.Seraphim = { version: "0.3.1", settings, registry, state, bus };
     registry.installAll({ win: window, settings, bus, state }).then((statuses) => {
       if (territory === "stuck") {
         registry.fail("region", "the browser did not keep the territory cookie; check that cookies are allowed for play.xbox.com");
       }
-      log.info(`v${"0.3.0"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
+      log.info(`v${"0.3.1"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
     });
   }
   if ((window.location.hostname === "play.xbox.com" || dev) && window.top === window) {

@@ -216,8 +216,6 @@ class Flyout {
         const nodes: Node[] = [];
         const info = this.#reloadNotice();
         info && nodes.push(info);
-        const hint = TAB_HINT[section.id];
-        hint && nodes.push(h('p', { class: 'sx-hint' }, hint));
 
         const groups = new Map<string, Field[]>();
         for (const field of section.fields) {
@@ -275,7 +273,8 @@ class Flyout {
             return [button('Show / hide stats (F9)', () => this.#ctx.bus.emit('stats:toggle', {}))];
         }
         if (this.#tab !== 'about') {
-            return [];
+            const hint = TAB_HINT[this.#tab];
+            return hint ? [h('p', { class: 'sx-hint' }, hint)] : [];
         }
 
         const reset = button('Reset all settings', () => {

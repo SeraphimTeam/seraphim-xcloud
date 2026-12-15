@@ -1,0 +1,20 @@
+{
+  "name": "seraphim-xcloud",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Userscript for Xbox Cloud Gaming on play.xbox.com",
+  "license": "MIT",
+  "repository": "github:SeraphimTeam/seraphim-xcloud",
+  "scripts": {
+    "build": "bun build.ts",
+    "watch": "bun build.ts --watch",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "dev": "bun dev/serve.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.21",
+    "typescript": "^5.9.2"
+  }
+}

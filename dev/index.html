@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seraphim test bench</title>
+<script>window.__SERAPHIM_DEV__ = true;</script>
+<script src="/seraphim-xcloud.user.js"></script>
+<style>
+    body { margin: 0; background: #0b0b0f; color: #ddd; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+    #title-bar { display: flex; justify-content: space-between; align-items: center; height: 48px; padding: 0 16px; background: #1b1b22; }
+    #title-bar [role=toolbar] { display: flex; gap: 8px; }
+    #game-stream { position: relative; height: calc(100vh - 48px - 40px); background: #000; }
+    [data-testid=media-container] { position: absolute; inset: 0; display: flex; }
+    [data-testid=media-container] video { width: 100%; height: 100%; object-fit: contain; }
+    #controls { display: flex; gap: 8px; align-items: center; height: 40px; padding: 0 16px; }
+    #controls button { padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div id="title-bar">
+    <strong>Fake xCloud</strong>
+    <div role="toolbar"><div><button>Profile</button></div></div>
+</div>
+<div id="game-stream"><div data-testid="media-container"></div></div>
+<div id="controls">
+    <button id="start">Start fake stream</button>
+    <button id="stop">Stop stream</button>
+    <span id="out"></span>
+</div>
+<script>
+// A moving test pattern, sent through a real WebRTC loopback so getStats() returns live numbers.
+const source = document.createElement('canvas');
+source.width = 1280;
+source.height = 720;
+const ctx = source.getContext('2d');
+let t = 0;
+(function draw() {
+    t++;
+    ctx.fillStyle = '#203040';
+    ctx.fillRect(0, 0, 1280, 720);
+    for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = `hsl(${(i * 22 + t) % 360} 70% 55%)`;
+        ctx.fillRect(i * 80, 200 + Math.sin((t + i * 10) / 20) * 120, 60, 200);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText('SERAPHIM TEST ' + t, 60, 110);
+    for (let x = 0; x < 1280; x += 8) { ctx.fillRect(x, 640, 1, 60); }
+    requestAnimationFrame(draw);
+})();
+
+let pcs = [];
+let video;
+
+async function start() {
+    const sender = new RTCPeerConnection();
+    const receiver = new RTCPeerConnection();
+    pcs = [sender, receiver];
+    sender.onicecandidate = e => e.candidate && receiver.addIceCandidate(e.candidate);
+    receiver.onicecandidate = e => e.candidate && sender.addIceCandidate(e.candidate);
+
+    const stream = source.captureStream(60);
+    stream.getTracks().forEach(track => sender.addTrack(track, stream));
+
+    const remote = new Promise(resolve => receiver.ontrack = e => resolve(e.streams[0]));
+
+    // Like xCloud: the receiving side makes the offer and calls setLocalDescription(offer),
+    // which is what Seraphim rewrites (codec order, bitrate).
+    receiver.addTransceiver('video', { direction: 'recvonly' });
+    const offer = await receiver.createOffer();
+    await receiver.setLocalDescription(offer);
+    await sender.setRemoteDescription(receiver.localDescription);
+    const answer = await sender.createAnswer();
+    await sender.setLocalDescription(answer);
+    await receiver.setRemoteDescription(sender.localDescription);
+
+    video = document.createElement('video');
+    video.autoplay = true;
+    video.muted = true;
+    video.playsInline = true;
+    document.querySelector('[data-testid=media-container]').append(video);
+    video.srcObject = await remote;
+    window.__lastOfferSdp = receiver.localDescription.sdp;
+}
+
+function stop() {
+    if (video) { video.srcObject = null; video.remove(); video = null; }
+    pcs.forEach(pc => pc.close());
+    pcs = [];
+}
+
+document.getElementById('start').onclick = start;
+document.getElementById('stop').onclick = stop;
+</script>
+</body>
+</html>

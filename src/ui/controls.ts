@@ -1,5 +1,6 @@
 import { h } from '../core/dom';
 import { icon } from './icons';
+import { codeOf, keyLabel, mouseCode, wheelCode } from './keys';
 
 export type Control<T> = { el: HTMLElement, sync(value: T): void };
 
@@ -84,4 +85,110 @@ export function checkGroup(name: string, options: Options, values: string[], onC
 
 export function button(label: string, onClick: () => void, variant: 'standard' | 'accent' = 'standard'): HTMLButtonElement {
     return h('button', { type: 'button', class: `sx-button sx-button-${variant}`, onclick: onClick }, label);
+}
+
+export function textInput(id: string, value: string, placeholder: string, onChange: (value: string) => void): Control<string> {
+    const input = h('input', { id, type: 'text', class: 'sx-text', placeholder, spellcheck: false, onchange: () => onChange(input.value) });
+    input.value = value;
+    return { el: input, sync: v => { input.value = v; } };
+}
+
+type CaptureOptions = {
+    mouse: boolean,
+    // tells the rest of the script to ignore input while we listen
+    onListening(listening: boolean): void,
+};
+
+export function keyCapture(id: string, value: string, opts: CaptureOptions, onChange: (code: string) => void): Control<string> {
+    let current = value;
+    let stop: (() => void) | null = null;
+
+    const btn = h('button', { id, type: 'button', class: 'sx-keybind' });
+    const show = () => {
+        btn.textContent = stop ? 'Press a key...' : keyLabel(current);
+        btn.toggleAttribute('data-unset', !current && !stop);
+        btn.toggleAttribute('data-listening', !!stop);
+    };
+
+    const listen = () => {
+        if (stop) {
+            return;
+        }
+
+        const done = (code?: string) => {
+            stop?.();
+            code !== undefined && onChange(code);
+        };
+
+        const onKey = (e: KeyboardEvent) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.type !== 'keydown') {
+                return;
+            }
+            const code = codeOf(e);
+            if (code === 'Escape') {
+                done();
+            } else if (code === 'Backspace' || code === 'Delete') {
+                done('');
+            } else {
+                done(code);
+            }
+        };
+
+        const swallowClick = (e: Event) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+
+        const onMouse = (e: MouseEvent) => {
+            if (!opts.mouse) {
+                done();
+                return;
+            }
+            swallowClick(e);
+            // the click that follows this mousedown shouldn't press whatever is under the cursor
+            window.addEventListener('click', swallowClick, { capture: true, once: true });
+            done(mouseCode(e.button));
+        };
+
+        const onWheel = (e: WheelEvent) => {
+            const code = wheelCode(e);
+            if (opts.mouse && code) {
+                swallowClick(e);
+                done(code);
+            }
+        };
+
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('keyup', onKey, true);
+        window.addEventListener('mousedown', onMouse, true);
+        window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+        const timeout = setTimeout(() => done(), 10_000);
+
+        stop = () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('keyup', onKey, true);
+            window.removeEventListener('mousedown', onMouse, true);
+            window.removeEventListener('wheel', onWheel, true);
+            clearTimeout(timeout);
+            stop = null;
+            opts.onListening(false);
+            show();
+        };
+
+        opts.onListening(true);
+        show();
+    };
+
+    btn.addEventListener('click', listen);
+    show();
+
+    return {
+        el: btn,
+        sync: v => {
+            current = v;
+            show();
+        },
+    };
 }

@@ -2,11 +2,14 @@ import { Bus } from './core/events';
 import { FeatureRegistry, type RuntimeState } from './core/features';
 import { logger } from './core/log';
 import { SettingsStore } from './core/settings';
+import { mkb } from './features/mkb';
 import { peerConnection } from './features/peer';
 import { region } from './features/region';
 import { stats } from './features/stats';
 import { streamRequests } from './features/stream-requests';
+import { shortcuts } from './features/shortcuts';
 import { streamWatch } from './features/stream-watch';
+import { userAgent } from './features/user-agent';
 import { video } from './features/video';
 import { syncTerritoryCookie } from './net/territory';
 import { settingsPanel } from './ui/panel';
@@ -29,9 +32,9 @@ function boot() {
     }
 
     const bus = new Bus();
-    const state: RuntimeState = { peer: null, video: null, regions: [] };
+    const state: RuntimeState = { peer: null, video: null, regions: [], capturingKey: false, nativeMkb: false, mkbActive: false };
     const registry = new FeatureRegistry();
-    registry.add(peerConnection, streamRequests, region, streamWatch, video, stats, settingsPanel(registry));
+    registry.add(userAgent, peerConnection, streamRequests, region, streamWatch, video, stats, shortcuts, mkb, settingsPanel(registry));
 
     // for poking around in devtools
     (window as any).Seraphim = { version: SERAPHIM_VERSION, settings, registry, state, bus };

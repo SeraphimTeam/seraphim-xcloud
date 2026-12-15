@@ -7,6 +7,15 @@ export type PowerPreference = 'default' | 'low-power' | 'high-performance';
 export type StatKey = 'clock' | 'playtime' | 'ping' | 'jitter' | 'fps' | 'bitrate' | 'decode' | 'resolution' | 'packets-lost' | 'frames-lost' | 'download' | 'upload';
 export type StatsPosition = 'top-left' | 'top-center' | 'top-right';
 export type TextSize = 'small' | 'medium' | 'large';
+export type UserAgentProfile = 'default' | 'windows-edge' | 'macos-safari' | 'smart-tv' | 'android' | 'custom';
+export type MouseTarget = 'right' | 'left' | 'off';
+export type NativeMkb = 'default' | 'on' | 'off';
+export type Action = 'panel' | 'stats' | 'mkb' | 'screenshot' | 'filters';
+export type PadButton =
+    | 'A' | 'B' | 'X' | 'Y' | 'LB' | 'RB' | 'LT' | 'RT' | 'View' | 'Menu' | 'Nexus' | 'LS' | 'RS'
+    | 'Up' | 'Down' | 'Left' | 'Right'
+    | 'LSUp' | 'LSDown' | 'LSLeft' | 'LSRight'
+    | 'RSUp' | 'RSDown' | 'RSLeft' | 'RSRight';
 
 export type Settings = {
     // Stream quality
@@ -38,6 +47,21 @@ export type Settings = {
     statsTextSize: TextSize,
     statsOpacity: number,
     statsColors: boolean,
+
+    // Device
+    userAgent: UserAgentProfile,
+    userAgentCustom: string,
+
+    // Controls. Keys are KeyboardEvent.code values, Mouse0-2, WheelUp/WheelDown, or '' when unbound.
+    keybinds: Record<Action, string>,
+    mkbEnabled: boolean,
+    nativeMkb: NativeMkb,
+    mkbMouse: MouseTarget,
+    mkbSensitivity: number,
+    mkbDeadzone: number,
+    mkbMapping: Record<PadButton, string>,
+    // how often the site reads controllers, in ms
+    pollRateMs: number,
 };
 
 export const ALL_STATS: StatKey[] = ['clock', 'playtime', 'ping', 'jitter', 'fps', 'bitrate', 'decode', 'resolution', 'packets-lost', 'frames-lost', 'download', 'upload'];
@@ -68,6 +92,31 @@ export const DEFAULTS: Settings = {
     statsTextSize: 'medium',
     statsOpacity: 70,
     statsColors: true,
+
+    userAgent: 'default',
+    userAgentCustom: '',
+
+    keybinds: {
+        panel: 'Insert',
+        stats: 'F9',
+        mkb: 'F8',
+        screenshot: 'F2',
+        filters: '',
+    },
+    mkbEnabled: false,
+    nativeMkb: 'default',
+    mkbMouse: 'right',
+    mkbSensitivity: 100,
+    mkbDeadzone: 20,
+    mkbMapping: {
+        A: 'Space', B: 'KeyC', X: 'KeyR', Y: 'KeyV',
+        LB: 'KeyQ', RB: 'KeyF', LT: 'Mouse2', RT: 'Mouse0',
+        View: 'Tab', Menu: 'Enter', Nexus: 'Backquote', LS: 'KeyX', RS: 'KeyZ',
+        Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight',
+        LSUp: 'KeyW', LSDown: 'KeyS', LSLeft: 'KeyA', LSRight: 'KeyD',
+        RSUp: 'KeyU', RSDown: 'KeyJ', RSLeft: 'KeyH', RSRight: 'KeyK',
+    },
+    pollRateMs: 4,
 };
 
 const ONE_OF: { [K in keyof Settings]?: readonly string[] } = {
@@ -79,6 +128,9 @@ const ONE_OF: { [K in keyof Settings]?: readonly string[] } = {
     sharpenFilter: ['usm', 'cas'],
     statsPosition: ['top-left', 'top-center', 'top-right'],
     statsTextSize: ['small', 'medium', 'large'],
+    userAgent: ['default', 'windows-edge', 'macos-safari', 'smart-tv', 'android', 'custom'],
+    nativeMkb: ['default', 'on', 'off'],
+    mkbMouse: ['right', 'left', 'off'],
 };
 
 const RANGES: { [K in keyof Settings]?: [number, number] } = {
@@ -89,7 +141,12 @@ const RANGES: { [K in keyof Settings]?: [number, number] } = {
     brightness: [50, 150],
     maxFps: [10, 60],
     statsOpacity: [0, 100],
+    mkbSensitivity: [10, 300],
+    mkbDeadzone: [0, 50],
+    pollRateMs: [4, 60],
 };
+
+const KEY_MAPS: Array<keyof Settings> = ['keybinds', 'mkbMapping'];
 
 export function sanitize<K extends keyof Settings>(key: K, value: unknown): Settings[K] {
     const fallback = DEFAULTS[key];
@@ -109,6 +166,16 @@ export function sanitize<K extends keyof Settings>(key: K, value: unknown): Sett
             return fallback;
         }
         return Math.min(range[1], Math.max(range[0], n)) as Settings[K];
+    }
+
+    if (KEY_MAPS.includes(key)) {
+        // keep every known slot, take string values from what was saved
+        const saved = value as Record<string, unknown>;
+        const merged: Record<string, string> = { ...(fallback as Record<string, string>) };
+        for (const slot of Object.keys(merged)) {
+            typeof saved?.[slot] === 'string' && (merged[slot] = saved[slot] as string);
+        }
+        return merged as Settings[K];
     }
 
     if (key === 'statsItems') {

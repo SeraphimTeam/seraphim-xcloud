@@ -12,6 +12,8 @@ Userscript for Xbox Cloud Gaming on [play.xbox.com](https://play.xbox.com).
 - Choose your server region, or bypass the region lock
 - Sharper, more colourful picture
 - Stats overlay: ping, FPS, bitrate and more
+- Play with mouse & keyboard, with your own key layout
+- Custom keybinds, screenshots, custom user agent
 
 ## Install
 
@@ -26,6 +28,14 @@ It updates itself.
 | --- | --- |
 | Insert | Settings (or the **S** button in the top bar) |
 | F9 | Stats overlay |
+| F8 | Mouse & keyboard on/off |
+| F2 | Screenshot |
+
+You can change all of them in **Settings > Controls**.
+
+## Mouse & keyboard
+
+Turn on **Play with mouse & keyboard** in Settings > Controls, start a game and click it. WASD moves, the mouse aims, left/right click are the triggers. Press Esc to get your mouse back.
 
 ## Credits
 

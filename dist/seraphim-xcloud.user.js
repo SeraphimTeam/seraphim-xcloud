@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.3.2
+// @version      0.5.0
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT
@@ -112,7 +112,49 @@
     statsPosition: "top-right",
     statsTextSize: "medium",
     statsOpacity: 70,
-    statsColors: true
+    statsColors: true,
+    userAgent: "default",
+    userAgentCustom: "",
+    keybinds: {
+      panel: "Insert",
+      stats: "F9",
+      mkb: "F8",
+      screenshot: "F2",
+      filters: ""
+    },
+    mkbEnabled: false,
+    nativeMkb: "default",
+    mkbMouse: "right",
+    mkbSensitivity: 100,
+    mkbDeadzone: 20,
+    mkbMapping: {
+      A: "Space",
+      B: "KeyC",
+      X: "KeyR",
+      Y: "KeyV",
+      LB: "KeyQ",
+      RB: "KeyF",
+      LT: "Mouse2",
+      RT: "Mouse0",
+      View: "Tab",
+      Menu: "Enter",
+      Nexus: "Backquote",
+      LS: "KeyX",
+      RS: "KeyZ",
+      Up: "ArrowUp",
+      Down: "ArrowDown",
+      Left: "ArrowLeft",
+      Right: "ArrowRight",
+      LSUp: "KeyW",
+      LSDown: "KeyS",
+      LSLeft: "KeyA",
+      LSRight: "KeyD",
+      RSUp: "KeyU",
+      RSDown: "KeyJ",
+      RSLeft: "KeyH",
+      RSRight: "KeyK"
+    },
+    pollRateMs: 4
   };
   var ONE_OF = {
     resolution: ["auto", "720p", "1080p", "1080p-hq"],
@@ -122,7 +164,10 @@
     powerPreference: ["default", "low-power", "high-performance"],
     sharpenFilter: ["usm", "cas"],
     statsPosition: ["top-left", "top-center", "top-right"],
-    statsTextSize: ["small", "medium", "large"]
+    statsTextSize: ["small", "medium", "large"],
+    userAgent: ["default", "windows-edge", "macos-safari", "smart-tv", "android", "custom"],
+    nativeMkb: ["default", "on", "off"],
+    mkbMouse: ["right", "left", "off"]
   };
   var RANGES = {
     maxBitrateKbps: [0, 50000],
@@ -131,8 +176,12 @@
     contrast: [50, 150],
     brightness: [50, 150],
     maxFps: [10, 60],
-    statsOpacity: [0, 100]
+    statsOpacity: [0, 100],
+    mkbSensitivity: [10, 300],
+    mkbDeadzone: [0, 50],
+    pollRateMs: [4, 60]
   };
+  var KEY_MAPS = ["keybinds", "mkbMapping"];
   function sanitize(key, value) {
     const fallback = DEFAULTS[key];
     if (typeof value !== typeof fallback) {
@@ -149,6 +198,14 @@
         return fallback;
       }
       return Math.min(range[1], Math.max(range[0], n));
+    }
+    if (KEY_MAPS.includes(key)) {
+      const saved = value;
+      const merged = { ...fallback };
+      for (const slot of Object.keys(merged)) {
+        typeof saved?.[slot] === "string" && (merged[slot] = saved[slot]);
+      }
+      return merged;
     }
     if (key === "statsItems") {
       if (!Array.isArray(value)) {
@@ -214,6 +271,463 @@
       this.#storage.setItem(this.#key, JSON.stringify(diff));
     }
   }
+
+  // src/ui/keys.ts
+  var NAMES = {
+    Mouse0: "Left click",
+    Mouse1: "Middle click",
+    Mouse2: "Right click",
+    Mouse3: "Mouse 4",
+    Mouse4: "Mouse 5",
+    WheelUp: "Wheel up",
+    WheelDown: "Wheel down",
+    Space: "Space",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Backslash: "\\",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+    ShiftLeft: "Left Shift",
+    ShiftRight: "Right Shift",
+    ControlLeft: "Left Ctrl",
+    ControlRight: "Right Ctrl",
+    AltLeft: "Left Alt",
+    AltRight: "Right Alt",
+    CapsLock: "Caps Lock",
+    PageUp: "Page Up",
+    PageDown: "Page Down"
+  };
+  function keyLabel(code) {
+    if (!code) {
+      return "Not set";
+    }
+    if (NAMES[code]) {
+      return NAMES[code];
+    }
+    return code.replace(/^Key/, "").replace(/^Digit/, "").replace(/^Numpad(\w)/, "Num $1");
+  }
+  function mouseCode(button) {
+    return `Mouse${button}`;
+  }
+  function wheelCode(e) {
+    if (e.deltaY < 0) {
+      return "WheelUp";
+    }
+    return e.deltaY > 0 ? "WheelDown" : null;
+  }
+  function isTyping(target) {
+    const el = target;
+    return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  }
+  function codeOf(e) {
+    if (e.code) {
+      return e.code;
+    }
+    const key = e.key;
+    if (/^[a-z]$/i.test(key)) {
+      return `Key${key.toUpperCase()}`;
+    }
+    if (/^\d$/.test(key)) {
+      return `Digit${key}`;
+    }
+    return key === " " ? "Space" : key;
+  }
+
+  // src/core/dom.ts
+  function h(tag, attrs = null, ...children) {
+    const el = document.createElement(tag);
+    for (const [name, value] of Object.entries(attrs ?? {})) {
+      if (value === undefined || value === null || value === false) {
+        continue;
+      }
+      if (name.startsWith("on") && typeof value === "function") {
+        el.addEventListener(name.slice(2), value);
+      } else if (name in el && typeof value !== "string") {
+        el[name] = value;
+      } else {
+        el.setAttribute(name, value === true ? "" : String(value));
+      }
+    }
+    for (const child of children) {
+      if (child === null || child === undefined || child === false) {
+        continue;
+      }
+      el.append(child instanceof Node ? child : String(child));
+    }
+    return el;
+  }
+  function addStyle(css, id) {
+    let style = document.getElementById(id);
+    if (!style) {
+      style = h("style", { id });
+      (document.head ?? document.documentElement).append(style);
+    }
+    style.textContent = css;
+  }
+  function domReady() {
+    if (document.readyState !== "loading") {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => document.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
+  }
+  function hydrationCommitted(timeoutMs = 20000) {
+    const committed = () => {
+      const key = Object.keys(document.documentElement).find((k) => k.startsWith("__reactContainer$"));
+      if (!key) {
+        return false;
+      }
+      const root = document.documentElement[key];
+      return root?.stateNode?.current?.memoizedState?.isDehydrated === false;
+    };
+    return new Promise((resolve, reject) => {
+      const started = Date.now();
+      const poll = setInterval(() => {
+        if (committed()) {
+          clearInterval(poll);
+          resolve();
+        } else if (Date.now() - started > timeoutMs && document.readyState === "complete") {
+          clearInterval(poll);
+          reject(new Error("React hydration not detected"));
+        }
+      }, 100);
+    });
+  }
+
+  // src/ui/toast.ts
+  var CSS = `
+#seraphim-toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    z-index: 2147483601;
+    padding: 10px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.0837);
+    border-radius: 8px;
+    background: rgba(40, 40, 40, 0.86);
+    backdrop-filter: blur(30px) saturate(140%);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.26);
+    color: #fff;
+    font: 400 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    transform: translateX(-50%);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s cubic-bezier(0, 0, 0, 1);
+}
+#seraphim-toast[hidden] { display: block; opacity: 0; transform: translate(-50%, -8px); }
+#seraphim-toast strong { font-weight: 600; }
+`;
+  var box = null;
+  var timer = 0;
+  function toast(title, detail = "", ms = 2500) {
+    if (!box) {
+      addStyle(CSS, "seraphim-toast-css");
+      box = h("div", { id: "seraphim-toast", role: "status", hidden: true });
+    }
+    box.replaceChildren(h("strong", null, title), detail ? ` ${detail}` : "");
+    document.documentElement.append(box);
+    requestAnimationFrame(() => box && (box.hidden = false));
+    clearTimeout(timer);
+    timer = window.setTimeout(() => box && (box.hidden = true), ms);
+  }
+
+  // src/features/mkb/pad.ts
+  var BUTTON_INDEX = {
+    A: 0,
+    B: 1,
+    X: 2,
+    Y: 3,
+    LB: 4,
+    RB: 5,
+    LT: 6,
+    RT: 7,
+    View: 8,
+    Menu: 9,
+    LS: 10,
+    RS: 11,
+    Up: 12,
+    Down: 13,
+    Left: 14,
+    Right: 15,
+    Nexus: 16
+  };
+  var STICK_DIRS = {
+    LSUp: [0, "y", -1],
+    LSDown: [0, "y", 1],
+    LSLeft: [0, "x", -1],
+    LSRight: [0, "x", 1],
+    RSUp: [1, "y", -1],
+    RSDown: [1, "y", 1],
+    RSLeft: [1, "x", -1],
+    RSRight: [1, "x", 1]
+  };
+  function mouseToStick(dx, dy, sensitivity, deadzone) {
+    let x = dx * sensitivity * 0.001;
+    let y = dy * sensitivity * 0.001;
+    const length = Math.hypot(x, y);
+    const floor = deadzone * 0.01;
+    if (length > 0 && length < floor) {
+      x *= floor / length;
+      y *= floor / length;
+    } else if (length > 1) {
+      x /= length;
+      y /= length;
+    }
+    return [x, y];
+  }
+
+  class VirtualPad {
+    id = "Seraphim virtual controller (STANDARD GAMEPAD Vendor: 045e Product: 0b12)";
+    #buttons = new Array(17).fill(0);
+    #held = new Set;
+    #mouse = [null, null];
+    #snapshot = null;
+    #unseen = new Set;
+    #pendingRelease = new Set;
+    press(button, down) {
+      if (down) {
+        this.#unseen.add(button);
+        this.#pendingRelease.delete(button);
+      } else if (this.#unseen.has(button)) {
+        this.#pendingRelease.add(button);
+        return;
+      }
+      this.#apply(button, down);
+    }
+    #apply(button, down) {
+      if (button in STICK_DIRS) {
+        const dir = button;
+        down ? this.#held.add(dir) : this.#held.delete(dir);
+      } else {
+        this.#buttons[BUTTON_INDEX[button]] = down ? 1 : 0;
+      }
+      this.#snapshot = null;
+    }
+    setMouse(stick, x, y) {
+      this.#mouse[stick] = [x, y];
+      this.#snapshot = null;
+    }
+    clearMouse(stick) {
+      if (this.#mouse[stick]) {
+        this.#mouse[stick] = null;
+        this.#snapshot = null;
+      }
+    }
+    reset() {
+      this.#unseen.clear();
+      this.#pendingRelease.clear();
+      this.#buttons.fill(0);
+      this.#held.clear();
+      this.#mouse = [null, null];
+      this.#snapshot = null;
+    }
+    axes() {
+      const axes = [0, 0, 0, 0];
+      for (const dir of this.#held) {
+        const [stick, axis, sign] = STICK_DIRS[dir];
+        axes[stick * 2 + (axis === "x" ? 0 : 1)] += sign;
+      }
+      for (const stick of [0, 1]) {
+        const mouse = this.#mouse[stick];
+        if (mouse) {
+          [axes[stick * 2], axes[stick * 2 + 1]] = mouse;
+          continue;
+        }
+        const length = Math.hypot(axes[stick * 2], axes[stick * 2 + 1]);
+        if (length > 1) {
+          axes[stick * 2] /= length;
+          axes[stick * 2 + 1] /= length;
+        }
+      }
+      return axes;
+    }
+    gamepad(index, connected = true) {
+      if (!this.#snapshot || this.#snapshot.index !== index || this.#snapshot.connected !== connected) {
+        this.#snapshot = {
+          id: this.id,
+          index,
+          connected,
+          mapping: "standard",
+          timestamp: performance.now(),
+          axes: this.axes(),
+          buttons: this.#buttons.map((value) => ({ pressed: value > 0, touched: value > 0, value })),
+          vibrationActuator: null,
+          hapticActuators: []
+        };
+      }
+      const snapshot = this.#snapshot;
+      this.#unseen.clear();
+      if (this.#pendingRelease.size) {
+        for (const button of this.#pendingRelease) {
+          this.#apply(button, false);
+        }
+        this.#pendingRelease.clear();
+      }
+      return snapshot;
+    }
+  }
+
+  // src/features/mkb/index.ts
+  var MOUSE_IDLE_MS = 50;
+  var WHEEL_HOLD_MS = 60;
+  var MIN_HOLD_MS = 40;
+  function padEvent(type, gamepad) {
+    const event = new Event(type);
+    Object.defineProperty(event, "gamepad", { value: gamepad });
+    window.dispatchEvent(event);
+  }
+  var mkb = {
+    id: "mkb",
+    name: "Mouse & keyboard",
+    install({ win, settings, bus, state, log }) {
+      const pad = new VirtualPad;
+      const pressedAt = new Map;
+      const press = (button, down) => {
+        if (down) {
+          pressedAt.set(button, performance.now());
+          pad.press(button, true);
+          return;
+        }
+        const left = MIN_HOLD_MS - (performance.now() - (pressedAt.get(button) ?? 0));
+        left > 0 ? setTimeout(() => pad.press(button, false), left) : pad.press(button, false);
+      };
+      const nav = win.navigator;
+      const nativeGetGamepads = nav.getGamepads.bind(nav);
+      nav.getGamepads = function() {
+        const list = Array.from(nativeGetGamepads());
+        if (state.mkbActive) {
+          list[0] = pad.gamepad(0);
+        }
+        return list;
+      };
+      const usable = () => settings.get("mkbEnabled") && !!state.video && !state.nativeMkb;
+      const buttonFor = (code) => {
+        const mapping = settings.get("mkbMapping");
+        return Object.keys(mapping).find((button) => mapping[button] === code);
+      };
+      const isShortcut = (code) => Object.values(settings.get("keybinds")).includes(code);
+      const target = () => state.video?.closest("#game-stream") ?? document.body;
+      const lock = async () => {
+        const el = target();
+        try {
+          await el.requestPointerLock({ unadjustedMovement: true });
+        } catch {
+          await el.requestPointerLock();
+        }
+      };
+      const setActive = (active) => {
+        if (active === state.mkbActive) {
+          return;
+        }
+        state.mkbActive = active;
+        pad.reset();
+        padEvent(active ? "gamepadconnected" : "gamepaddisconnected", pad.gamepad(0, active));
+        log.info(active ? "on" : "off");
+        active ? toast("Mouse & keyboard on", "Press Esc to release the mouse.") : toast("Mouse & keyboard off", "Click the game to turn it back on.");
+      };
+      document.addEventListener("pointerlockchange", () => setActive(!!document.pointerLockElement && usable()));
+      document.addEventListener("pointerlockerror", () => toast("Could not capture the mouse", "Click the game and try again."));
+      const onStreamClick = (e) => {
+        if (usable() && !state.mkbActive && e.button === 0 && !e.target.closest("#seraphim-panel")) {
+          lock().catch((err) => log.warn("pointer lock failed", `${err?.name}: ${err?.message}`));
+        }
+      };
+      bus.on("stream:playing", () => {
+        document.addEventListener("mousedown", onStreamClick, true);
+        if (usable()) {
+          toast("Mouse & keyboard ready", "Click the game to start.", 4000);
+        } else if (settings.get("mkbEnabled") && state.nativeMkb) {
+          log.info("game has native mouse & keyboard, emulation stays off");
+        }
+      });
+      bus.on("stream:stopped", () => {
+        document.removeEventListener("mousedown", onStreamClick, true);
+        document.pointerLockElement && document.exitPointerLock();
+        setActive(false);
+      });
+      bus.on("mkb:toggle", () => {
+        if (!settings.get("mkbEnabled")) {
+          toast("Mouse & keyboard is off", "Turn it on in Seraphim > Controls.");
+        } else if (!state.video) {
+          toast("Start a game first");
+        } else if (state.nativeMkb) {
+          toast("This game supports mouse & keyboard itself");
+        } else if (state.mkbActive) {
+          document.exitPointerLock();
+        } else {
+          lock().catch((err) => log.warn("pointer lock failed", `${err?.name}: ${err?.message}`));
+        }
+      });
+      settings.subscribe((key) => {
+        if (key === "mkbEnabled" && !settings.get("mkbEnabled") && state.mkbActive) {
+          document.exitPointerLock();
+        }
+      });
+      const onKey = (e) => {
+        const code = codeOf(e);
+        if (!state.mkbActive || state.capturingKey || isShortcut(code) || isTyping(e.target)) {
+          return;
+        }
+        const button = buttonFor(code);
+        if (!button) {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        !e.repeat && press(button, e.type === "keydown");
+      };
+      win.addEventListener("keydown", onKey, true);
+      win.addEventListener("keyup", onKey, true);
+      const onMouseButton = (e) => {
+        if (!state.mkbActive) {
+          return;
+        }
+        const button = buttonFor(mouseCode(e.button));
+        if (button) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          press(button, e.type === "mousedown");
+        }
+      };
+      win.addEventListener("mousedown", onMouseButton, true);
+      win.addEventListener("mouseup", onMouseButton, true);
+      let idle = 0;
+      win.addEventListener("mousemove", (e) => {
+        const mode = settings.get("mkbMouse");
+        if (!state.mkbActive || mode === "off") {
+          return;
+        }
+        const stick = mode === "left" ? 0 : 1;
+        const [x, y] = mouseToStick(e.movementX, e.movementY, settings.get("mkbSensitivity"), settings.get("mkbDeadzone"));
+        pad.setMouse(stick, x, y);
+        clearTimeout(idle);
+        idle = window.setTimeout(() => pad.clearMouse(stick), MOUSE_IDLE_MS);
+      }, true);
+      win.addEventListener("wheel", (e) => {
+        if (!state.mkbActive) {
+          return;
+        }
+        const code = wheelCode(e);
+        const button = code && buttonFor(code);
+        if (!button) {
+          return;
+        }
+        e.preventDefault();
+        pad.press(button, true);
+        setTimeout(() => pad.press(button, false), WHEEL_HOLD_MS);
+        pressedAt.delete(button);
+      }, { capture: true, passive: false });
+      win.addEventListener("blur", () => pad.reset());
+    }
+  };
 
   // src/net/sdp.ts
   var PROFILE_PREFIX = {
@@ -567,66 +1081,6 @@
     }
   };
 
-  // src/core/dom.ts
-  function h(tag, attrs = null, ...children) {
-    const el = document.createElement(tag);
-    for (const [name, value] of Object.entries(attrs ?? {})) {
-      if (value === undefined || value === null || value === false) {
-        continue;
-      }
-      if (name.startsWith("on") && typeof value === "function") {
-        el.addEventListener(name.slice(2), value);
-      } else if (name in el && typeof value !== "string") {
-        el[name] = value;
-      } else {
-        el.setAttribute(name, value === true ? "" : String(value));
-      }
-    }
-    for (const child of children) {
-      if (child === null || child === undefined || child === false) {
-        continue;
-      }
-      el.append(child instanceof Node ? child : String(child));
-    }
-    return el;
-  }
-  function addStyle(css, id) {
-    let style = document.getElementById(id);
-    if (!style) {
-      style = h("style", { id });
-      (document.head ?? document.documentElement).append(style);
-    }
-    style.textContent = css;
-  }
-  function domReady() {
-    if (document.readyState !== "loading") {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => document.addEventListener("DOMContentLoaded", () => resolve(), { once: true }));
-  }
-  function hydrationCommitted(timeoutMs = 20000) {
-    const committed = () => {
-      const key = Object.keys(document.documentElement).find((k) => k.startsWith("__reactContainer$"));
-      if (!key) {
-        return false;
-      }
-      const root = document.documentElement[key];
-      return root?.stateNode?.current?.memoizedState?.isDehydrated === false;
-    };
-    return new Promise((resolve, reject) => {
-      const started = Date.now();
-      const poll = setInterval(() => {
-        if (committed()) {
-          clearInterval(poll);
-          resolve();
-        } else if (Date.now() - started > timeoutMs && document.readyState === "complete") {
-          clearInterval(poll);
-          reject(new Error("React hydration not detected"));
-        }
-      }, 100);
-    });
-  }
-
   // src/features/stats/collector.ts
   var GRADES = {
     ping: [75, 100],
@@ -832,22 +1286,22 @@
     name: "Stats overlay",
     install({ settings, bus, state, log }) {
       const collector = new StatsCollector;
-      const box = h("div", { id: "seraphim-stats", role: "status", "aria-live": "off" });
+      const box2 = h("div", { id: "seraphim-stats", role: "status", "aria-live": "off" });
       let visible = false;
-      let timer = 0;
+      let timer2 = 0;
       let startedAt = Date.now();
       let mounted = false;
       const applyLook = () => {
         const all = settings.all();
-        box.dataset.position = all.statsPosition;
-        box.dataset.size = all.statsTextSize;
-        box.dataset.colors = String(all.statsColors);
-        box.style.setProperty("--seraphim-stats-bg", `rgba(32, 32, 32, ${all.statsOpacity / 100})`);
+        box2.dataset.position = all.statsPosition;
+        box2.dataset.size = all.statsTextSize;
+        box2.dataset.colors = String(all.statsColors);
+        box2.style.setProperty("--seraphim-stats-bg", `rgba(32, 32, 32, ${all.statsOpacity / 100})`);
       };
       const tick = async () => {
         const peer = state.peer;
         if (!peer || !state.video) {
-          box.replaceChildren(h("span", { class: "seraphim-stat-wait" }, "Seraphim stats: waiting for a stream..."));
+          box2.replaceChildren(h("span", { class: "seraphim-stat-wait" }, "Seraphim stats: waiting for a stream..."));
           return;
         }
         let snap;
@@ -858,16 +1312,16 @@
           return;
         }
         const all = settings.all();
-        box.replaceChildren(...all.statsItems.map((key) => {
+        box2.replaceChildren(...all.statsItems.map((key) => {
           const [text, grade] = render(key, snap, all, startedAt);
           return h("div", { class: "seraphim-stat", "data-grade": grade || undefined }, h("label", null, STAT_LABELS[key][0]), h("span", null, text));
         }));
       };
       const show = (yes) => {
         visible = yes;
-        clearInterval(timer);
+        clearInterval(timer2);
         if (!yes) {
-          box.remove();
+          box2.remove();
           return;
         }
         if (!mounted) {
@@ -875,9 +1329,9 @@
           mounted = true;
         }
         applyLook();
-        document.documentElement.append(box);
+        document.documentElement.append(box2);
         tick();
-        timer = window.setInterval(tick, INTERVAL_MS);
+        timer2 = window.setInterval(tick, INTERVAL_MS);
       };
       bus.on("stats:toggle", () => show(!visible));
       bus.on("peer:changed", () => collector.reset());
@@ -976,12 +1430,33 @@
     }
     return new Request(request, { body: JSON.stringify(body), headers });
   }
+  function rewriteConfiguration(body, opts) {
+    let overrides = {};
+    try {
+      overrides = JSON.parse(body.clientStreamingConfigOverrides || "{}") ?? {};
+    } catch {}
+    const input = overrides.inputConfiguration ??= {};
+    const before = JSON.stringify(overrides);
+    if (opts.emulatedMkb) {
+      input.offloadGamepadInputToWorker = false;
+    }
+    if (opts.pollMs) {
+      input.pollGamepadsIntervalMs = opts.pollMs;
+    }
+    if (opts.nativeMkb !== "default") {
+      input.enableMouseInput = opts.nativeMkb === "on";
+      input.enableKeyboardInput = opts.nativeMkb === "on";
+    }
+    const changed = JSON.stringify(overrides) !== before;
+    changed && (body.clientStreamingConfigOverrides = JSON.stringify(overrides));
+    return { changed, nativeMouse: input.enableMouseInput === true };
+  }
 
   // src/features/stream-requests.ts
   var streamRequests = {
     id: "stream-requests",
     name: "Resolution, language & IPv6",
-    install({ win, settings, log }) {
+    install({ win, settings, state, log }) {
       wrapFetch(win, (inner) => async function(input, init) {
         const endpoint = cloudSessionEndpoint(input, init);
         if (endpoint === "play") {
@@ -990,6 +1465,22 @@
           const request = await rewritePlayRequest(new Request(input, init), { resolution, locale });
           log.info("play request", { resolution, locale });
           return inner(request);
+        }
+        if (endpoint === "configuration") {
+          const response = await inner(input, init);
+          const text = await response.clone().text();
+          if (!response.ok || !text) {
+            return response;
+          }
+          const body = JSON.parse(text);
+          const { changed, nativeMouse } = rewriteConfiguration(body, {
+            emulatedMkb: settings.get("mkbEnabled"),
+            nativeMkb: settings.get("nativeMkb"),
+            pollMs: settings.get("pollRateMs")
+          });
+          state.nativeMkb = nativeMouse;
+          log.info("configuration", { nativeMouse, changed });
+          return changed ? withJsonBody(response, body) : response;
         }
         if (endpoint === "ice" && settings.get("preferIpv6")) {
           const response = await inner(input, init);
@@ -1006,6 +1497,37 @@
         }
         return inner(input, init);
       });
+    }
+  };
+
+  // src/features/shortcuts.ts
+  var EVENTS = {
+    panel: "panel:toggle",
+    stats: "stats:toggle",
+    mkb: "mkb:toggle",
+    screenshot: "screenshot:take",
+    filters: "video:toggle"
+  };
+  var shortcuts = {
+    id: "shortcuts",
+    name: "Keyboard shortcuts",
+    install({ win, settings, bus, state }) {
+      win.addEventListener("keydown", (e) => {
+        if (state.capturingKey || e.repeat || e.ctrlKey || e.altKey || e.metaKey) {
+          return;
+        }
+        const binds = settings.get("keybinds");
+        const action = Object.keys(binds).find((a) => binds[a] && binds[a] === codeOf(e));
+        if (!action) {
+          return;
+        }
+        if (action !== "panel" && isTyping(e.target)) {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        bus.emit(EVENTS[action], {});
+      }, true);
     }
   };
 
@@ -1052,6 +1574,47 @@
           }
         }
       });
+    }
+  };
+
+  // src/features/user-agent.ts
+  function userAgentFor(profile, custom, real) {
+    const chrome = /\s(?:Chrome|Edg)\/([\d.]+)/.exec(real)?.[1] ?? "140.0.0.0";
+    switch (profile) {
+      case "windows-edge":
+        return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36 Edg/${chrome}`;
+      case "macos-safari":
+        return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+      case "smart-tv":
+        return `Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) ${chrome}/7.0 TV Safari/537.36`;
+      case "android":
+        return `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Mobile Safari/537.36`;
+      case "custom":
+        return custom.trim() || real;
+      default:
+        return real;
+    }
+  }
+  var userAgent = {
+    id: "user-agent",
+    name: "User agent",
+    install({ win, settings, log }) {
+      const profile = settings.get("userAgent");
+      if (profile === "default") {
+        return;
+      }
+      const nav = win.navigator;
+      const real = nav.userAgent;
+      const ua = userAgentFor(profile, settings.get("userAgentCustom"), real);
+      if (ua === real) {
+        return;
+      }
+      Object.defineProperty(nav, "userAgent", { get: () => ua, configurable: true });
+      Object.defineProperty(nav, "appVersion", { get: () => ua.replace(/^Mozilla\//, ""), configurable: true });
+      Object.defineProperty(nav, "userAgentData", { get: () => {
+        return;
+      }, configurable: true });
+      log.info("user agent", profile, ua);
     }
   };
 
@@ -1152,6 +1715,18 @@ void main() {
 `;
 
   // src/features/video/renderers.ts
+  function frameToPng(video, filter = "none") {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.filter = filter;
+    ctx.drawImage(video, 0, 0);
+    return toPng(canvas);
+  }
+  function toPng(canvas) {
+    return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("could not encode the screenshot")), "image/png"));
+  }
   var VIDEO_ATTR = "data-seraphim-video";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -1161,6 +1736,7 @@ void main() {
     #style = h("style", { id: "seraphim-video-css" });
     #svg;
     #matrix;
+    #colour = "none";
     constructor(video) {
       this.#video = video;
       video.setAttribute(VIDEO_ATTR, "css");
@@ -1187,6 +1763,10 @@ void main() {
       o.contrast !== 100 && filters.push(`contrast(${o.contrast}%)`);
       o.brightness !== 100 && filters.push(`brightness(${o.brightness}%)`);
       this.#style.textContent = filters.length ? `video[${VIDEO_ATTR}] { filter: ${filters.join(" ")} !important; }` : "";
+      this.#colour = filters.filter((f) => !f.startsWith("url(")).join(" ") || "none";
+    }
+    snapshot() {
+      return frameToPng(this.#video, this.#colour);
     }
     destroy() {
       this.#style.remove();
@@ -1270,6 +1850,10 @@ void main() {
       this.#options = options;
       this.#applyUniforms();
     }
+    snapshot() {
+      this.#draw();
+      return toPng(this.#canvas);
+    }
     destroy() {
       this.#stopped = true;
       this.#cancelFrame();
@@ -1327,6 +1911,9 @@ void main() {
         }
         this.#lastDraw = now;
       }
+      this.#draw();
+    }
+    #draw() {
       const gl = this.#gl;
       if (this.#video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
         return;
@@ -1354,14 +1941,31 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   function optionsOf(settings) {
     return Object.fromEntries(OPTION_KEYS.map((key) => [key, settings[key]]));
   }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e4);
+  }
+  function screenshotName() {
+    const game = location.pathname.split("/").filter(Boolean).pop() ?? "xcloud";
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
+    return `${game}-${stamp}.png`;
+  }
   var video = {
     id: "video",
     name: "Video filters",
     install({ settings, bus, state, log }) {
       let renderer = null;
+      let enabled = true;
       const create = (video2) => {
         renderer?.destroy();
         renderer = null;
+        if (!enabled) {
+          return;
+        }
         addStyle(RENDERER_CSS, "seraphim-renderer-css");
         if (settings.get("renderer") === "webgl2") {
           try {
@@ -1378,6 +1982,27 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       bus.on("stream:stopped", () => {
         renderer?.destroy();
         renderer = null;
+      });
+      bus.on("video:toggle", () => {
+        enabled = !enabled;
+        if (state.video) {
+          create(state.video);
+        }
+        toast(enabled ? "Video filters on" : "Video filters off");
+      });
+      bus.on("screenshot:take", async () => {
+        const video2 = state.video;
+        if (!video2?.videoWidth) {
+          toast("No stream to capture");
+          return;
+        }
+        try {
+          download(await (renderer ? renderer.snapshot() : frameToPng(video2)), screenshotName());
+          toast("Screenshot saved");
+        } catch (e) {
+          log.error("screenshot failed", e);
+          toast("Screenshot failed");
+        }
       });
       settings.subscribe((key, all) => {
         if (!state.video) {
@@ -1422,6 +2047,9 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     text: '<path d="M4 7V5.5h10V7M9 5.5v13M7 18.5h4"/><path d="M14 12v-1h6v1M17 11v7.5M15.8 18.5h2.4"/>',
     opacity: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M6 4h6v8H4V6a2 2 0 0 1 2-2zM12 12h8v6a2 2 0 0 1-2 2h-6z" fill="currentColor" stroke="none" opacity=".45"/>',
     palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.1 0 1.6-.8 1.3-1.7-.4-1.1.3-2.3 1.5-2.3h1.7a4 4 0 0 0 4-4c0-5-3.8-9-8.5-9z"/><circle cx="8" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.8" r="1"/>',
+    gamepad: '<path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l1 5a2.6 2.6 0 0 1-4.6 2.1L15.5 15h-7l-1.8 2.7a2.6 2.6 0 0 1-4.6-2.1l1-5A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 9.8v3M6.5 11.3h3"/><circle cx="15.5" cy="10.3" r=".8" fill="currentColor"/><circle cx="17" cy="12.3" r=".8" fill="currentColor"/>',
+    mouse: '<rect x="6.5" y="3.5" width="11" height="17" rx="5.5"/><path d="M12 3.5v6M6.5 9.5h11"/>',
+    browser: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17"/><circle cx="6.3" cy="6.5" r=".6" fill="currentColor"/><circle cx="8.3" cy="6.5" r=".6" fill="currentColor"/>',
     keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
     puzzle: '<path d="M9 4.5h3.5v2a1.75 1.75 0 1 0 3.5 0v-2h2.5a1.5 1.5 0 0 1 1.5 1.5v3.5h-2a1.75 1.75 0 1 0 0 3.5h2V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z"/>',
@@ -1511,6 +2139,93 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   function button(label, onClick, variant = "standard") {
     return h("button", { type: "button", class: `sx-button sx-button-${variant}`, onclick: onClick }, label);
   }
+  function textInput(id, value, placeholder, onChange) {
+    const input = h("input", { id, type: "text", class: "sx-text", placeholder, spellcheck: false, onchange: () => onChange(input.value) });
+    input.value = value;
+    return { el: input, sync: (v) => {
+      input.value = v;
+    } };
+  }
+  function keyCapture(id, value, opts, onChange) {
+    let current = value;
+    let stop = null;
+    const btn = h("button", { id, type: "button", class: "sx-keybind" });
+    const show = () => {
+      btn.textContent = stop ? "Press a key..." : keyLabel(current);
+      btn.toggleAttribute("data-unset", !current && !stop);
+      btn.toggleAttribute("data-listening", !!stop);
+    };
+    const listen = () => {
+      if (stop) {
+        return;
+      }
+      const done = (code) => {
+        stop?.();
+        code !== undefined && onChange(code);
+      };
+      const onKey = (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type !== "keydown") {
+          return;
+        }
+        const code = codeOf(e);
+        if (code === "Escape") {
+          done();
+        } else if (code === "Backspace" || code === "Delete") {
+          done("");
+        } else {
+          done(code);
+        }
+      };
+      const swallowClick = (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      };
+      const onMouse = (e) => {
+        if (!opts.mouse) {
+          done();
+          return;
+        }
+        swallowClick(e);
+        window.addEventListener("click", swallowClick, { capture: true, once: true });
+        done(mouseCode(e.button));
+      };
+      const onWheel = (e) => {
+        const code = wheelCode(e);
+        if (opts.mouse && code) {
+          swallowClick(e);
+          done(code);
+        }
+      };
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKey, true);
+      window.addEventListener("mousedown", onMouse, true);
+      window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+      const timeout = setTimeout(() => done(), 1e4);
+      stop = () => {
+        window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("keyup", onKey, true);
+        window.removeEventListener("mousedown", onMouse, true);
+        window.removeEventListener("wheel", onWheel, true);
+        clearTimeout(timeout);
+        stop = null;
+        opts.onListening(false);
+        show();
+      };
+      opts.onListening(true);
+      show();
+    };
+    btn.addEventListener("click", listen);
+    show();
+    return {
+      el: btn,
+      sync: (v) => {
+        current = v;
+        show();
+      }
+    };
+  }
 
   // src/ui/fields.ts
   var fixed = (options) => () => options;
@@ -1557,6 +2272,41 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     low: "Low"
   };
   var BITRATE_MAX = 30500;
+  var mkbOn = (s) => s.mkbEnabled;
+  var PAD_LABELS = [
+    ["A", "A", "Buttons"],
+    ["B", "B", "Buttons"],
+    ["X", "X", "Buttons"],
+    ["Y", "Y", "Buttons"],
+    ["LB", "Left bumper", "Buttons"],
+    ["RB", "Right bumper", "Buttons"],
+    ["LT", "Left trigger", "Buttons"],
+    ["RT", "Right trigger", "Buttons"],
+    ["View", "View", "Buttons"],
+    ["Menu", "Menu", "Buttons"],
+    ["Nexus", "Xbox button", "Buttons"],
+    ["LS", "Left stick click", "Buttons"],
+    ["RS", "Right stick click", "Buttons"],
+    ["Up", "Up", "D-pad"],
+    ["Down", "Down", "D-pad"],
+    ["Left", "Left", "D-pad"],
+    ["Right", "Right", "D-pad"],
+    ["LSUp", "Up", "Left stick"],
+    ["LSDown", "Down", "Left stick"],
+    ["LSLeft", "Left", "Left stick"],
+    ["LSRight", "Right", "Left stick"],
+    ["RSUp", "Up", "Right stick"],
+    ["RSDown", "Down", "Right stick"],
+    ["RSLeft", "Left", "Right stick"],
+    ["RSRight", "Right", "Right stick"]
+  ];
+  var ACTION_LABELS = [
+    ["panel", "Open Seraphim"],
+    ["stats", "Stats overlay"],
+    ["mkb", "Mouse & keyboard on/off"],
+    ["screenshot", "Screenshot"],
+    ["filters", "Video filters on/off"]
+  ];
   var SECTIONS = [
     {
       id: "stream",
@@ -1599,7 +2349,34 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
           format: (v) => v === 0 ? "Unlimited" : `${(v / 1000).toFixed(1)} Mbps`
         },
         { key: "locale", kind: "select", label: "Game language", icon: "language", group: "Game & network", applies: "next-stream", note: "Language the game asks the server for.", options: fixed(LOCALES) },
-        { key: "preferIpv6", kind: "toggle", label: "Prefer IPv6 server", icon: "network", group: "Game & network", applies: "next-stream", note: "Try the server's IPv6 address first. Can lower latency on some networks." }
+        { key: "preferIpv6", kind: "toggle", label: "Prefer IPv6 server", icon: "network", group: "Game & network", applies: "next-stream", note: "Try the server's IPv6 address first. Can lower latency on some networks." },
+        {
+          key: "userAgent",
+          kind: "select",
+          label: "User agent",
+          icon: "browser",
+          group: "Device",
+          applies: "reload",
+          note: "What browser or device the site thinks you are on.",
+          options: fixed([
+            ["default", "Default"],
+            ["windows-edge", "Windows (Edge)"],
+            ["macos-safari", "macOS (Safari)"],
+            ["smart-tv", "Smart TV (Tizen)"],
+            ["android", "Android phone"],
+            ["custom", "Custom"]
+          ])
+        },
+        {
+          key: "userAgentCustom",
+          kind: "text",
+          label: "Custom user agent",
+          icon: "text",
+          group: "Device",
+          applies: "reload",
+          placeholder: "Mozilla/5.0 ...",
+          visible: (s) => s.userAgent === "custom"
+        }
       ]
     },
     {
@@ -1700,6 +2477,91 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         },
         { key: "statsTextSize", kind: "select", label: "Text size", icon: "text", group: "Appearance", applies: "live", options: fixed([["small", "Small"], ["medium", "Medium"], ["large", "Large"]]) },
         { key: "statsOpacity", kind: "range", label: "Background opacity", icon: "opacity", group: "Appearance", applies: "live", min: 0, max: 100, step: 5, format: percent }
+      ]
+    },
+    {
+      id: "controls",
+      title: "Controls",
+      icon: "gamepad",
+      fields: [
+        {
+          key: "mkbEnabled",
+          kind: "toggle",
+          label: "Play with mouse & keyboard",
+          icon: "mouse",
+          group: "Mouse & keyboard",
+          applies: "next-stream",
+          note: "Turns them into a controller. Click the game to start, Esc to release."
+        },
+        {
+          key: "mkbMouse",
+          kind: "select",
+          label: "Mouse moves",
+          icon: "mouse",
+          group: "Mouse & keyboard",
+          applies: "live",
+          visible: mkbOn,
+          options: fixed([["right", "Right stick"], ["left", "Left stick"], ["off", "Nothing"]])
+        },
+        { key: "mkbSensitivity", kind: "range", label: "Mouse sensitivity", icon: "gauge", group: "Mouse & keyboard", applies: "live", visible: mkbOn, min: 10, max: 300, step: 5, format: percent },
+        {
+          key: "mkbDeadzone",
+          kind: "range",
+          label: "Deadzone boost",
+          icon: "focus",
+          group: "Mouse & keyboard",
+          applies: "live",
+          visible: mkbOn,
+          note: "Pushes small mouse movements past the game's stick deadzone.",
+          min: 0,
+          max: 50,
+          step: 1,
+          format: (v) => String(v)
+        },
+        {
+          key: "pollRateMs",
+          kind: "range",
+          label: "Controller polling rate",
+          icon: "timer",
+          group: "Controller",
+          applies: "next-stream",
+          note: "How often the site reads controllers. Higher feels more responsive.",
+          min: 4,
+          max: 60,
+          step: 4,
+          toSlider: (ms) => 64 - ms,
+          fromSlider: (v) => 64 - v,
+          format: (ms) => `${Math.round(1000 / ms)} Hz`
+        },
+        {
+          key: "nativeMkb",
+          kind: "select",
+          label: "Native mouse & keyboard",
+          icon: "keyboard",
+          group: "Native support",
+          applies: "next-stream",
+          note: "For games that support mouse & keyboard themselves, like Fortnite. When it is on, the controller above stays off.",
+          options: fixed([["default", "Default"], ["on", "On"], ["off", "Off"]])
+        },
+        ...PAD_LABELS.map(([slot, label, group]) => ({
+          key: "mkbMapping",
+          kind: "keybind",
+          slot,
+          mouse: true,
+          label,
+          group,
+          applies: "live",
+          visible: mkbOn
+        })),
+        ...ACTION_LABELS.map(([slot, label]) => ({
+          key: "keybinds",
+          kind: "keybind",
+          slot,
+          mouse: false,
+          label,
+          group: "Shortcuts",
+          applies: "live"
+        }))
       ]
     }
   ];
@@ -2250,6 +3112,49 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     color: #ff99a4;
     font-size: 12px;
 }
+
+#seraphim-panel .sx-row > .sx-keybind { grid-column: 3; grid-row: 1; }
+#seraphim-panel .sx-row[data-kind=keybind] { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+
+#seraphim-panel .sx-keybind {
+    min-width: 120px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--sx-control-stroke);
+    border-bottom-color: var(--sx-control-stroke-bottom);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-control);
+    color: var(--sx-text-1);
+    font-size: 13px;
+    cursor: default;
+    transition: background 0.083s, border-color 0.083s;
+}
+#seraphim-panel .sx-keybind:hover { background: var(--sx-control-hover); }
+#seraphim-panel .sx-keybind[data-unset] { color: var(--sx-text-3); }
+#seraphim-panel .sx-keybind[data-listening] {
+    border-color: var(--sx-accent);
+    background: rgba(96, 205, 255, 0.12);
+    color: var(--sx-accent);
+}
+#seraphim-panel .sx-keybind:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+#seraphim-panel .sx-row[data-kind=text] .sx-text { grid-column: 2 / 4; grid-row: 2; margin-top: 6px; }
+#seraphim-panel .sx-row[data-kind=text] .sx-row-note { grid-row: 3; }
+#seraphim-panel .sx-text {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--sx-control-stroke);
+    border-bottom: 1px solid var(--sx-control-strong);
+    border-radius: var(--sx-radius-control);
+    background: var(--sx-control);
+    color: var(--sx-text-1);
+    font: 13px/20px var(--sx-font);
+    outline: none;
+}
+#seraphim-panel .sx-text:hover { background: var(--sx-control-hover); }
+#seraphim-panel .sx-text:focus { border-bottom: 2px solid var(--sx-accent); background: rgba(30, 30, 30, 0.7); }
+#seraphim-panel .sx-text::placeholder { color: var(--sx-text-3); }
 `;
 
   // src/ui/panel.ts
@@ -2259,8 +3164,10 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   var MARGIN = 12;
   var TAB_HINT = {
     stream: "Changes apply when you start your next game.",
-    region: "The region applies to your next game; the bypass needs a reload."
+    region: "The region applies to your next game; the bypass needs a reload.",
+    controls: "Click a key box, then press the new key. Backspace clears it."
   };
+  var LAYOUT_KEYS = ["userAgent", "mkbEnabled"];
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   class Flyout {
@@ -2272,7 +3179,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     #footer;
     #tabs;
     #tab = "stream";
-    #controls = new Map;
+    #controls = [];
     #position;
     constructor(ctx, registry) {
       this.#ctx = ctx;
@@ -2305,10 +3212,10 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     close() {
       this.#root?.remove();
       this.#root = null;
-      this.#controls.clear();
+      this.#controls = [];
     }
     #build() {
-      const header = h("header", { class: "sx-header" }, h("span", { class: "sx-title" }, "Seraphim"), h("span", { class: "sx-header-spacer" }), h("button", { type: "button", class: "sx-icon-button", title: "Close (Insert)", "aria-label": "Close", onclick: () => this.close() }, icon("close")));
+      const header = h("header", { class: "sx-header" }, h("span", { class: "sx-title" }, "Seraphim"), h("span", { class: "sx-header-spacer" }), h("button", { type: "button", class: "sx-icon-button", title: "Close", "aria-label": "Close", onclick: () => this.close() }, icon("close")));
       this.#enableDrag(header);
       const tab = (id, label, iconName, iconOnly = false) => h("button", {
         type: "button",
@@ -2419,7 +3326,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         return;
       }
       const scroll = this.#content.scrollTop;
-      this.#controls.clear();
+      this.#controls = [];
       this.#content.replaceChildren(...this.#tab === "about" ? this.#about() : this.#settingsTab());
       this.#footer.replaceChildren(...this.#footerActions());
       this.#content.scrollTop = scroll;
@@ -2430,8 +3337,9 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const nodes = [];
       const info = this.#reloadNotice();
       info && nodes.push(info);
+      const all = this.#ctx.settings.all();
       const groups = new Map;
-      for (const field of section.fields) {
+      for (const field of section.fields.filter((f) => !f.visible || f.visible(all))) {
         groups.set(field.group, [...groups.get(field.group) ?? [], field]);
       }
       for (const [title, fields] of groups) {
@@ -2439,10 +3347,18 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       }
       return nodes;
     }
+    #valueOf(key, slot) {
+      const value = this.#ctx.settings.get(key);
+      return slot ? value[slot] : value;
+    }
+    #defaultOf(key, slot) {
+      return slot ? DEFAULTS[key][slot] : DEFAULTS[key];
+    }
     #row(field) {
       const { settings, state } = this.#ctx;
-      const id = `sx-${field.key}`;
-      const value = settings.get(field.key);
+      const slot = field.kind === "keybind" ? field.slot : undefined;
+      const id = `sx-${field.key}${slot ? `-${slot}` : ""}`;
+      const value = this.#valueOf(field.key, slot);
       const set = (v) => settings.set(field.key, v);
       let control;
       switch (field.kind) {
@@ -2458,25 +3374,47 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         case "multi":
           control = checkGroup(id, field.options, value, set);
           break;
+        case "text":
+          control = textInput(id, value, field.placeholder, set);
+          break;
+        case "keybind":
+          control = keyCapture(id, value, {
+            mouse: field.mouse,
+            onListening: (listening) => {
+              state.capturingKey = listening;
+            }
+          }, (code) => this.#bind(field.key, field.slot, code));
+          break;
       }
-      this.#controls.set(field.key, control);
+      this.#controls.push({ key: field.key, slot, control });
       return h("div", {
         class: "sx-row",
         "data-kind": field.kind,
-        "data-key": field.key,
-        "data-changed": !same(value, DEFAULTS[field.key]) || undefined
-      }, icon(field.icon, "sx-row-icon"), h("label", { class: "sx-row-label", for: field.kind === "multi" ? undefined : id }, field.label), control.el, field.note && h("div", { class: "sx-row-note" }, field.note));
+        "data-key": slot ? `${field.key}.${slot}` : field.key,
+        "data-changed": !same(value, this.#defaultOf(field.key, slot)) || undefined
+      }, field.icon ? icon(field.icon, "sx-row-icon") : h("span", { class: "sx-row-icon" }), h("label", { class: "sx-row-label", for: field.kind === "multi" ? undefined : id }, field.label), control.el, field.note && h("div", { class: "sx-row-note" }, field.note));
+    }
+    #bind(key, slot, code) {
+      const map = { ...this.#ctx.settings.get(key) };
+      if (code) {
+        for (const other of Object.keys(map)) {
+          map[other] === code && (map[other] = "");
+        }
+      }
+      map[slot] = code;
+      this.#ctx.settings.set(key, map);
     }
     #reloadNotice() {
       const pending = SECTIONS.flatMap((s) => s.fields).filter((f) => f.applies === "reload" && !same(this.#ctx.settings.get(f.key), this.#initial[f.key]));
       if (!pending.length) {
         return null;
       }
-      return h("div", { class: "sx-infobar", role: "status" }, icon("warning", "sx-infobar-icon"), h("span", { class: "sx-infobar-text" }, "Reload the page to apply the region bypass."), button("Reload", () => location.reload(), "accent"));
+      return h("div", { class: "sx-infobar", role: "status" }, icon("warning", "sx-infobar-icon"), h("span", { class: "sx-infobar-text" }, `Reload the page to apply: ${pending.map((f) => f.label.toLowerCase()).join(", ")}.`), button("Reload", () => location.reload(), "accent"));
     }
     #footerActions() {
       if (this.#tab === "stats") {
-        return [button("Show / hide stats (F9)", () => this.#ctx.bus.emit("stats:toggle", {}))];
+        const key = this.#ctx.settings.get("keybinds").stats;
+        return [button(key ? `Show / hide stats (${keyLabel(key)})` : "Show / hide stats", () => this.#ctx.bus.emit("stats:toggle", {}))];
       }
       if (this.#tab !== "about") {
         const hint = TAB_HINT[this.#tab];
@@ -2500,11 +3438,18 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     #about() {
       const statuses = this.#registry.statuses();
       const failed = statuses.filter((s) => s.state === "failed");
+      const binds = this.#ctx.settings.get("keybinds");
       const shortcut = (key, what) => h("div", { class: "sx-row sx-row-plain" }, h("kbd", null, key), h("span", null, what));
       return [
-        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.3.2"}`)),
+        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.5.0"}`)),
         h("h3", { class: "sx-group-title" }, "Shortcuts"),
-        h("div", { class: "sx-group" }, shortcut("Insert", "Open or close this panel"), shortcut("F9", "Show or hide stats"), shortcut("Esc", "Close this panel while it has focus")),
+        h("div", { class: "sx-group" }, ...[
+          ["panel", "Open or close this panel"],
+          ["stats", "Show or hide stats"],
+          ["mkb", "Mouse & keyboard on or off"],
+          ["screenshot", "Take a screenshot"],
+          ["filters", "Video filters on or off"]
+        ].filter(([action]) => binds[action]).map(([action, what]) => shortcut(keyLabel(binds[action]), what)), shortcut("Esc", "Close this panel, or release the mouse in game")),
         h("h3", { class: "sx-group-title" }, failed.length ? `Features (${failed.length} failed)` : `Features (${statuses.length} running)`),
         h("div", { class: "sx-group" }, ...statuses.map((s) => h("div", { class: "sx-row sx-row-plain sx-feature", "data-state": s.state }, h("span", { class: "sx-dot" }), h("span", null, s.name), s.state === "failed" && h("span", { class: "sx-feature-reason" }, s.reason))))
       ];
@@ -2513,14 +3458,16 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       if (!this.#root) {
         return;
       }
-      const value = this.#ctx.settings.get(key);
-      this.#controls.get(key)?.sync(value);
-      const row = this.#content.querySelector(`.sx-row[data-key="${key}"]`);
-      if (row) {
-        same(value, DEFAULTS[key]) ? row.removeAttribute("data-changed") : row.setAttribute("data-changed", "");
-      }
-      if (SECTIONS.some((s) => s.fields.some((f) => f.key === key && f.applies === "reload"))) {
+      const needsLayout = LAYOUT_KEYS.includes(key) || SECTIONS.some((s) => s.fields.some((f) => f.key === key && f.applies === "reload")) || key === "keybinds" && this.#tab !== "controls";
+      if (needsLayout) {
         this.#render();
+        return;
+      }
+      for (const bound of this.#controls.filter((b) => b.key === key)) {
+        const value = this.#valueOf(key, bound.slot);
+        bound.control.sync(value);
+        const row = this.#content.querySelector(`.sx-row[data-key="${bound.slot ? `${key}.${bound.slot}` : key}"]`);
+        row?.toggleAttribute("data-changed", !same(value, this.#defaultOf(key, bound.slot)));
       }
     }
   }
@@ -2532,27 +3479,16 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         const { bus, log } = ctx;
         const flyout = new Flyout(ctx, registry);
         bus.on("panel:toggle", () => flyout.toggle());
-        window.addEventListener("keydown", (e) => {
-          if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) {
-            return;
-          }
-          if (e.key === "Insert") {
-            e.preventDefault();
-            bus.emit("panel:toggle", {});
-          } else if (e.key === "F9") {
-            e.preventDefault();
-            bus.emit("stats:toggle", {});
-          }
-        }, true);
         await domReady();
         if (!window.__SERAPHIM_DEV__) {
           await hydrationCommitted();
         }
         addStyle(panel_default, "seraphim-panel-css");
+        const panelKey = ctx.settings.get("keybinds").panel;
         const entry = h("button", {
           type: "button",
           id: "seraphim-entry",
-          title: "Seraphim (Insert)",
+          title: panelKey ? `Seraphim (${keyLabel(panelKey)})` : "Seraphim",
           "aria-label": "Seraphim settings",
           onclick: () => bus.emit("panel:toggle", {})
         }, seraphimMark());
@@ -2563,7 +3499,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
         };
         inject();
         new MutationObserver(inject).observe(document.body, { childList: true, subtree: true });
-        log.info("ready: press Insert for settings, F9 for stats");
+        log.info("ready");
       }
     };
   }
@@ -2581,15 +3517,15 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       return;
     }
     const bus = new Bus;
-    const state = { peer: null, video: null, regions: [] };
+    const state = { peer: null, video: null, regions: [], capturingKey: false, nativeMkb: false, mkbActive: false };
     const registry = new FeatureRegistry;
-    registry.add(peerConnection, streamRequests, region, streamWatch, video, stats, settingsPanel(registry));
-    window.Seraphim = { version: "0.3.2", settings, registry, state, bus };
+    registry.add(userAgent, peerConnection, streamRequests, region, streamWatch, video, stats, shortcuts, mkb, settingsPanel(registry));
+    window.Seraphim = { version: "0.5.0", settings, registry, state, bus };
     registry.installAll({ win: window, settings, bus, state }).then((statuses) => {
       if (territory === "stuck") {
         registry.fail("region", "the browser did not keep the territory cookie; check that cookies are allowed for play.xbox.com");
       }
-      log.info(`v${"0.3.2"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
+      log.info(`v${"0.5.0"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
     });
   }
   if ((window.location.hostname === "play.xbox.com" || dev) && window.top === window) {

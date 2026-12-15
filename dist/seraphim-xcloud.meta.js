@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.3.2
+// @version      0.5.0
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT

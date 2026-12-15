@@ -7,6 +7,11 @@ export type RuntimeState = {
     peer: RTCPeerConnection | null,
     video: HTMLVideoElement | null,
     regions: Region[],
+    // true while a keybind field is waiting for a key, so shortcuts and the game don't react
+    capturingKey: boolean,
+    // the current stream has the game's own mouse & keyboard support switched on
+    nativeMkb: boolean,
+    mkbActive: boolean,
 };
 
 export type FeatureContext = {

@@ -7,6 +7,9 @@ export type EventMap = {
     'regions:listed': { regions: Region[] },
     'stats:toggle': {},
     'panel:toggle': {},
+    'mkb:toggle': {},
+    'screenshot:take': {},
+    'video:toggle': {},
 };
 
 type Handler<T> = (payload: T) => void;

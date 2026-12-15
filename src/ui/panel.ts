@@ -1,9 +1,10 @@
 import { addStyle, domReady, h, hydrationCommitted } from '../core/dom';
 import type { Feature, FeatureContext, FeatureRegistry } from '../core/features';
 import { DEFAULTS, type Settings } from '../core/settings';
-import { button, checkGroup, comboBox, slider, toggleSwitch, type Control } from './controls';
+import { button, checkGroup, comboBox, keyCapture, slider, textInput, toggleSwitch, type Control } from './controls';
 import { SECTIONS, type Field } from './fields';
 import { icon, seraphimMark, type IconName } from './icons';
+import { keyLabel } from './keys';
 import css from './panel.css' with { type: 'text' };
 
 declare const SERAPHIM_VERSION: string;
@@ -15,7 +16,12 @@ const MARGIN = 12;
 const TAB_HINT: Partial<Record<string, string>> = {
     stream: 'Changes apply when you start your next game.',
     region: 'The region applies to your next game; the bypass needs a reload.',
+    controls: 'Click a key box, then press the new key. Backspace clears it.',
 };
+// changing these shows or hides other rows
+const LAYOUT_KEYS: Array<keyof Settings> = ['userAgent', 'mkbEnabled'];
+
+type Bound = { key: keyof Settings, slot?: string, control: Control<any> };
 
 type Position = { x: number, y: number };
 type TabId = typeof SECTIONS[number]['id'] | 'about';
@@ -31,7 +37,7 @@ class Flyout {
     #footer!: HTMLElement;
     #tabs!: HTMLElement;
     #tab: TabId = 'stream';
-    #controls = new Map<keyof Settings, Control<any>>();
+    #controls: Bound[] = [];
     #position: Position | null;
 
     constructor(ctx: FeatureContext, registry: FeatureRegistry) {
@@ -71,14 +77,14 @@ class Flyout {
     close() {
         this.#root?.remove();
         this.#root = null;
-        this.#controls.clear();
+        this.#controls = [];
     }
 
     #build(): HTMLElement {
         const header = h('header', { class: 'sx-header' },
             h('span', { class: 'sx-title' }, 'Seraphim'),
             h('span', { class: 'sx-header-spacer' }),
-            h('button', { type: 'button', class: 'sx-icon-button', title: 'Close (Insert)', 'aria-label': 'Close', onclick: () => this.close() }, icon('close')));
+            h('button', { type: 'button', class: 'sx-icon-button', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, icon('close')));
         this.#enableDrag(header);
 
         const tab = (id: TabId, label: string, iconName: IconName, iconOnly = false) => h('button', {
@@ -203,7 +209,7 @@ class Flyout {
         }
 
         const scroll = this.#content.scrollTop;
-        this.#controls.clear();
+        this.#controls = [];
         this.#content.replaceChildren(...(this.#tab === 'about' ? this.#about() : this.#settingsTab()));
         this.#footer.replaceChildren(...this.#footerActions());
         this.#content.scrollTop = scroll;
@@ -216,8 +222,9 @@ class Flyout {
         const info = this.#reloadNotice();
         info && nodes.push(info);
 
+        const all = this.#ctx.settings.all();
         const groups = new Map<string, Field[]>();
-        for (const field of section.fields) {
+        for (const field of section.fields.filter(f => !f.visible || f.visible(all))) {
             groups.set(field.group, [...(groups.get(field.group) ?? []), field]);
         }
         for (const [title, fields] of groups) {
@@ -227,10 +234,20 @@ class Flyout {
         return nodes;
     }
 
+    #valueOf(key: keyof Settings, slot?: string): unknown {
+        const value = this.#ctx.settings.get(key);
+        return slot ? (value as Record<string, string>)[slot] : value;
+    }
+
+    #defaultOf(key: keyof Settings, slot?: string): unknown {
+        return slot ? (DEFAULTS[key] as Record<string, string>)[slot] : DEFAULTS[key];
+    }
+
     #row(field: Field): HTMLElement {
         const { settings, state } = this.#ctx;
-        const id = `sx-${field.key}`;
-        const value = settings.get(field.key);
+        const slot = field.kind === 'keybind' ? field.slot : undefined;
+        const id = `sx-${field.key}${slot ? `-${slot}` : ''}`;
+        const value = this.#valueOf(field.key, slot);
         const set = (v: unknown) => settings.set(field.key, v as never);
 
         let control: Control<any>;
@@ -239,17 +256,34 @@ class Flyout {
             case 'toggle': control = toggleSwitch(id, value as boolean, set); break;
             case 'range': control = slider(id, value as number, field, set); break;
             case 'multi': control = checkGroup(id, field.options, value as string[], set); break;
+            case 'text': control = textInput(id, value as string, field.placeholder, set); break;
+            case 'keybind': control = keyCapture(id, value as string, {
+                mouse: field.mouse,
+                onListening: listening => { state.capturingKey = listening; },
+            }, code => this.#bind(field.key as 'keybinds' | 'mkbMapping', field.slot, code)); break;
         }
-        this.#controls.set(field.key, control);
+        this.#controls.push({ key: field.key, slot, control });
 
         return h('div', {
-            class: 'sx-row', 'data-kind': field.kind, 'data-key': field.key,
-            'data-changed': !same(value, DEFAULTS[field.key]) || undefined,
+            class: 'sx-row', 'data-kind': field.kind, 'data-key': slot ? `${field.key}.${slot}` : field.key,
+            'data-changed': !same(value, this.#defaultOf(field.key, slot)) || undefined,
         },
-            icon(field.icon, 'sx-row-icon'),
+            field.icon ? icon(field.icon, 'sx-row-icon') : h('span', { class: 'sx-row-icon' }),
             h('label', { class: 'sx-row-label', for: field.kind === 'multi' ? undefined : id }, field.label),
             control.el,
             field.note && h('div', { class: 'sx-row-note' }, field.note));
+    }
+
+    // a key can only do one thing per map, so binding it takes it off whatever had it before
+    #bind(key: 'keybinds' | 'mkbMapping', slot: string, code: string) {
+        const map: Record<string, string> = { ...this.#ctx.settings.get(key) };
+        if (code) {
+            for (const other of Object.keys(map)) {
+                map[other] === code && (map[other] = '');
+            }
+        }
+        map[slot] = code;
+        this.#ctx.settings.set(key, map as never);
     }
 
     #reloadNotice(): HTMLElement | null {
@@ -261,13 +295,14 @@ class Flyout {
 
         return h('div', { class: 'sx-infobar', role: 'status' },
             icon('warning', 'sx-infobar-icon'),
-            h('span', { class: 'sx-infobar-text' }, 'Reload the page to apply the region bypass.'),
+            h('span', { class: 'sx-infobar-text' }, `Reload the page to apply: ${pending.map(f => f.label.toLowerCase()).join(', ')}.`),
             button('Reload', () => location.reload(), 'accent'));
     }
 
     #footerActions(): Node[] {
         if (this.#tab === 'stats') {
-            return [button('Show / hide stats (F9)', () => this.#ctx.bus.emit('stats:toggle', {}))];
+            const key = this.#ctx.settings.get('keybinds').stats;
+            return [button(key ? `Show / hide stats (${keyLabel(key)})` : 'Show / hide stats', () => this.#ctx.bus.emit('stats:toggle', {}))];
         }
         if (this.#tab !== 'about') {
             const hint = TAB_HINT[this.#tab];
@@ -294,6 +329,7 @@ class Flyout {
         const statuses = this.#registry.statuses();
         const failed = statuses.filter(s => s.state === 'failed');
 
+        const binds = this.#ctx.settings.get('keybinds');
         const shortcut = (key: string, what: string) => h('div', { class: 'sx-row sx-row-plain' }, h('kbd', null, key), h('span', null, what));
 
         return [
@@ -302,9 +338,14 @@ class Flyout {
                 h('div', { class: 'sx-row-note' }, `Version ${SERAPHIM_VERSION}`)),
             h('h3', { class: 'sx-group-title' }, 'Shortcuts'),
             h('div', { class: 'sx-group' },
-                shortcut('Insert', 'Open or close this panel'),
-                shortcut('F9', 'Show or hide stats'),
-                shortcut('Esc', 'Close this panel while it has focus')),
+                ...([
+                    ['panel', 'Open or close this panel'],
+                    ['stats', 'Show or hide stats'],
+                    ['mkb', 'Mouse & keyboard on or off'],
+                    ['screenshot', 'Take a screenshot'],
+                    ['filters', 'Video filters on or off'],
+                ] as const).filter(([action]) => binds[action]).map(([action, what]) => shortcut(keyLabel(binds[action]), what)),
+                shortcut('Esc', 'Close this panel, or release the mouse in game')),
             h('h3', { class: 'sx-group-title' }, failed.length ? `Features (${failed.length} failed)` : `Features (${statuses.length} running)`),
             h('div', { class: 'sx-group' }, ...statuses.map(s => h('div', { class: 'sx-row sx-row-plain sx-feature', 'data-state': s.state },
                 h('span', { class: 'sx-dot' }),
@@ -318,16 +359,19 @@ class Flyout {
             return;
         }
 
-        const value = this.#ctx.settings.get(key);
-        this.#controls.get(key)?.sync(value);
-
-        const row = this.#content.querySelector<HTMLElement>(`.sx-row[data-key="${key}"]`);
-        if (row) {
-            same(value, DEFAULTS[key]) ? row.removeAttribute('data-changed') : row.setAttribute('data-changed', '');
+        const needsLayout = LAYOUT_KEYS.includes(key)
+            || SECTIONS.some(s => s.fields.some(f => f.key === key && f.applies === 'reload'))
+            || (key === 'keybinds' && this.#tab !== 'controls');
+        if (needsLayout) {
+            this.#render();
+            return;
         }
 
-        if (SECTIONS.some(s => s.fields.some(f => f.key === key && f.applies === 'reload'))) {
-            this.#render();
+        for (const bound of this.#controls.filter(b => b.key === key)) {
+            const value = this.#valueOf(key, bound.slot);
+            bound.control.sync(value);
+            const row = this.#content.querySelector<HTMLElement>(`.sx-row[data-key="${bound.slot ? `${key}.${bound.slot}` : key}"]`);
+            row?.toggleAttribute('data-changed', !same(value, this.#defaultOf(key, bound.slot)));
         }
     }
 }
@@ -342,19 +386,6 @@ export function settingsPanel(registry: FeatureRegistry): Feature {
 
             bus.on('panel:toggle', () => flyout.toggle());
 
-            window.addEventListener('keydown', e => {
-                if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) {
-                    return;
-                }
-                if (e.key === 'Insert') {
-                    e.preventDefault();
-                    bus.emit('panel:toggle', {});
-                } else if (e.key === 'F9') {
-                    e.preventDefault();
-                    bus.emit('stats:toggle', {});
-                }
-            }, true);
-
             // has to wait for hydration, see hydrationCommitted()
             await domReady();
             if (!(window as any).__SERAPHIM_DEV__) {
@@ -362,8 +393,9 @@ export function settingsPanel(registry: FeatureRegistry): Feature {
             }
             addStyle(css, 'seraphim-panel-css');
 
+            const panelKey = ctx.settings.get('keybinds').panel;
             const entry = h('button', {
-                type: 'button', id: 'seraphim-entry', title: 'Seraphim (Insert)', 'aria-label': 'Seraphim settings',
+                type: 'button', id: 'seraphim-entry', title: panelKey ? `Seraphim (${keyLabel(panelKey)})` : 'Seraphim', 'aria-label': 'Seraphim settings',
                 onclick: () => bus.emit('panel:toggle', {}),
             }, seraphimMark());
             const inject = () => {
@@ -373,7 +405,7 @@ export function settingsPanel(registry: FeatureRegistry): Feature {
             };
             inject();
             new MutationObserver(inject).observe(document.body, { childList: true, subtree: true });
-            log.info('ready: press Insert for settings, F9 for stats');
+            log.info('ready');
         },
     };
 }

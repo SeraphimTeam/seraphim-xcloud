@@ -71,3 +71,36 @@ export async function rewritePlayRequest(request: Request, opts: { resolution: R
 
     return new Request(request, { body: JSON.stringify(body), headers });
 }
+
+export type InputOverrides = { emulatedMkb: boolean, nativeMkb: 'default' | 'on' | 'off', pollMs?: number };
+
+// Rewrites the GET /sessions/cloud/{id}/configuration body. Returns whether the game will get
+// real mouse & keyboard input, so the emulated controller can stay out of its way.
+export function rewriteConfiguration(body: { clientStreamingConfigOverrides?: string }, opts: InputOverrides): { changed: boolean, nativeMouse: boolean } {
+    let overrides: any = {};
+    try {
+        overrides = JSON.parse(body.clientStreamingConfigOverrides || '{}') ?? {};
+    } catch {
+        // leave it empty
+    }
+
+    const input = overrides.inputConfiguration ??= {};
+    const before = JSON.stringify(overrides);
+
+    if (opts.emulatedMkb) {
+        // the virtual controller is only visible to the main thread
+        input.offloadGamepadInputToWorker = false;
+    }
+    if (opts.pollMs) {
+        // the site's default is 50ms, which makes taps easy to miss and aiming laggy
+        input.pollGamepadsIntervalMs = opts.pollMs;
+    }
+    if (opts.nativeMkb !== 'default') {
+        input.enableMouseInput = opts.nativeMkb === 'on';
+        input.enableKeyboardInput = opts.nativeMkb === 'on';
+    }
+
+    const changed = JSON.stringify(overrides) !== before;
+    changed && (body.clientStreamingConfigOverrides = JSON.stringify(overrides));
+    return { changed, nativeMouse: input.enableMouseInput === true };
+}

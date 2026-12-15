@@ -8,7 +8,23 @@ export type VideoOptions = Pick<Settings, 'sharpenFilter' | 'sharpness' | 'quali
 export interface Renderer {
     readonly kind: 'css' | 'webgl2';
     update(options: VideoOptions): void;
+    snapshot(): Promise<Blob>;
     destroy(): void;
+}
+
+// draws the current video frame into a PNG, with optional CSS colour filters
+export function frameToPng(video: HTMLVideoElement, filter = 'none'): Promise<Blob> {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d')!;
+    ctx.filter = filter;
+    ctx.drawImage(video, 0, 0);
+    return toPng(canvas);
+}
+
+function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('could not encode the screenshot')), 'image/png'));
 }
 
 // React owns class and style on the video, so we mark it with our own attribute instead.
@@ -21,6 +37,7 @@ export class CssRenderer implements Renderer {
     #style = h('style', { id: 'seraphim-video-css' });
     #svg: SVGSVGElement;
     #matrix: SVGFEConvolveMatrixElement;
+    #colour = 'none';
 
     constructor(video: HTMLVideoElement) {
         this.#video = video;
@@ -53,6 +70,12 @@ export class CssRenderer implements Renderer {
         o.brightness !== 100 && filters.push(`brightness(${o.brightness}%)`);
 
         this.#style.textContent = filters.length ? `video[${VIDEO_ATTR}] { filter: ${filters.join(' ')} !important; }` : '';
+        this.#colour = filters.filter(f => !f.startsWith('url(')).join(' ') || 'none';
+    }
+
+    snapshot() {
+        // canvas can't run the SVG sharpen filter, so screenshots get the colour changes only
+        return frameToPng(this.#video, this.#colour);
     }
 
     destroy() {
@@ -147,6 +170,12 @@ export class WebGl2Renderer implements Renderer {
         this.#applyUniforms();
     }
 
+    snapshot() {
+        // without preserveDrawingBuffer the canvas is only readable in the task that drew it
+        this.#draw();
+        return toPng(this.#canvas);
+    }
+
     destroy() {
         this.#stopped = true;
         this.#cancelFrame();
@@ -217,6 +246,10 @@ export class WebGl2Renderer implements Renderer {
             this.#lastDraw = now;
         }
 
+        this.#draw();
+    }
+
+    #draw() {
         const gl = this.#gl;
         if (this.#video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
             return;

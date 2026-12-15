@@ -102,6 +102,4 @@ Tampermonkey updates itself from `dist/` on `main`, so a push to `main` is a rel
 
 ## Commits
 
-- The subject line is short and in the imperative ("Add a Seraphim button to the in-game guide"). If the change needs more, add a plain-English body that says what changed for the player and why.
-- Commits are authored as SeraphimTeam. Don't add `Co-Authored-By` or "Generated with" trailers.
 - Push to `main` or open a PR only when the maintainer asks.

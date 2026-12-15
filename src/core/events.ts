@@ -7,6 +7,8 @@ export type EventMap = {
     'regions:listed': { regions: Region[] },
     'stats:toggle': {},
     'panel:toggle': {},
+    'panel:opened': {},
+    'panel:closed': {},
     'mkb:toggle': {},
     'screenshot:take': {},
     'video:toggle': {},

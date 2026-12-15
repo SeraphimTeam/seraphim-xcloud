@@ -9,6 +9,11 @@ const WHEEL_HOLD_MS = 60;
 // a game running at 30fps needs a press to last at least one frame
 const MIN_HOLD_MS = 40;
 
+// a real controller that is actually being used, not just plugged in
+function inUse(gamepad: Gamepad): boolean {
+    return gamepad.buttons.some(b => b.pressed) || gamepad.axes.some(a => Math.abs(a) > 0.5);
+}
+
 function padEvent(type: 'gamepadconnected' | 'gamepaddisconnected', gamepad: Gamepad) {
     // GamepadEvent won't take a fake Gamepad, so attach it by hand
     const event = new Event(type);
@@ -34,12 +39,22 @@ export const mkb: Feature = {
         const nav = win.navigator;
         const nativeGetGamepads = nav.getGamepads.bind(nav);
 
+        const realPads = () => Array.from(nativeGetGamepads()).filter((p): p is Gamepad => !!p?.connected);
+        // set when a real controller took over, so the release toast says why
+        let handedOver = false;
+
         // Patched for good at document-start, because the site may keep a reference to it.
-        // While mouse & keyboard is active the virtual pad takes slot 0 (player 1).
+        // While mouse & keyboard is active the virtual pad takes slot 0 (player 1), until a real
+        // controller gets used, which hands control straight back to it.
         nav.getGamepads = function () {
             const list = Array.from(nativeGetGamepads());
             if (state.mkbActive) {
-                list[0] = pad.gamepad(0);
+                if (list.some(p => p?.connected && inUse(p))) {
+                    handedOver = true;
+                    queueMicrotask(() => document.pointerLockElement && document.exitPointerLock());
+                } else {
+                    list[0] = pad.gamepad(0);
+                }
             }
             return list;
         } as typeof nav.getGamepads;
@@ -62,6 +77,9 @@ export const mkb: Feature = {
             }
         };
 
+        // set while the panel has the mouse, so closing it can hand the mouse back to the game
+        let resumeAfterPanel = false;
+
         const setActive = (active: boolean) => {
             if (active === state.mkbActive) {
                 return;
@@ -69,17 +87,29 @@ export const mkb: Feature = {
             state.mkbActive = active;
             pad.reset();
             padEvent(active ? 'gamepadconnected' : 'gamepaddisconnected', pad.gamepad(0, active));
-            log.info(active ? 'on' : 'off');
-            active
-                ? toast('Mouse & keyboard on', 'Press Esc to release the mouse.')
-                : toast('Mouse & keyboard off', 'Click the game to turn it back on.');
+            if (!active) {
+                // our disconnect was for slot 0, so remind the site about the real controllers
+                for (const real of realPads()) {
+                    window.dispatchEvent(new GamepadEvent('gamepadconnected', { gamepad: real }));
+                }
+            }
+            log.info(active ? 'on' : 'off', handedOver ? '(controller took over)' : '');
+
+            if (handedOver && !active) {
+                handedOver = false;
+                toast('Controller detected', 'Mouse & keyboard paused. Click the game to switch back.');
+            } else if (!resumeAfterPanel) {
+                active
+                    ? toast('Mouse & keyboard on', 'Press Esc to release the mouse.')
+                    : toast('Mouse & keyboard off', 'Click the game to turn it back on.');
+            }
         };
 
         document.addEventListener('pointerlockchange', () => setActive(!!document.pointerLockElement && usable()));
         document.addEventListener('pointerlockerror', () => toast('Could not capture the mouse', 'Click the game and try again.'));
 
         const onStreamClick = (e: MouseEvent) => {
-            if (usable() && !state.mkbActive && e.button === 0 && !(e.target as Element).closest('#seraphim-panel')) {
+            if (usable() && !state.mkbActive && e.button === 0 && !(e.target as Element).closest('#seraphim-panel, #seraphim-guide-entry')) {
                 lock().catch(err => log.warn('pointer lock failed', `${err?.name}: ${err?.message}`));
             }
         };
@@ -97,6 +127,26 @@ export const mkb: Feature = {
             document.removeEventListener('mousedown', onStreamClick, true);
             document.pointerLockElement && document.exitPointerLock();
             setActive(false);
+        });
+
+        bus.on('panel:opened', () => {
+            if (state.mkbActive && document.pointerLockElement) {
+                resumeAfterPanel = true;
+                document.exitPointerLock();
+            }
+        });
+
+        bus.on('panel:closed', () => {
+            if (!resumeAfterPanel) {
+                return;
+            }
+            // closing came from a click or key press, which still counts as a user gesture here
+            lock()
+                .catch(err => {
+                    log.warn('could not recapture the mouse', `${err?.name}: ${err?.message}`);
+                    toast('Click the game to keep playing');
+                })
+                .finally(() => { resumeAfterPanel = false; });
         });
 
         bus.on('mkb:toggle', () => {

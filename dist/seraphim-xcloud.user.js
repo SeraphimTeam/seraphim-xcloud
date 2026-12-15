@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.5.0
+// @version      0.5.1
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT
@@ -579,6 +579,9 @@
   var MOUSE_IDLE_MS = 50;
   var WHEEL_HOLD_MS = 60;
   var MIN_HOLD_MS = 40;
+  function inUse(gamepad) {
+    return gamepad.buttons.some((b) => b.pressed) || gamepad.axes.some((a) => Math.abs(a) > 0.5);
+  }
   function padEvent(type, gamepad) {
     const event = new Event(type);
     Object.defineProperty(event, "gamepad", { value: gamepad });
@@ -601,10 +604,17 @@
       };
       const nav = win.navigator;
       const nativeGetGamepads = nav.getGamepads.bind(nav);
+      const realPads = () => Array.from(nativeGetGamepads()).filter((p) => !!p?.connected);
+      let handedOver = false;
       nav.getGamepads = function() {
         const list = Array.from(nativeGetGamepads());
         if (state.mkbActive) {
-          list[0] = pad.gamepad(0);
+          if (list.some((p) => p?.connected && inUse(p))) {
+            handedOver = true;
+            queueMicrotask(() => document.pointerLockElement && document.exitPointerLock());
+          } else {
+            list[0] = pad.gamepad(0);
+          }
         }
         return list;
       };
@@ -623,6 +633,7 @@
           await el.requestPointerLock();
         }
       };
+      let resumeAfterPanel = false;
       const setActive = (active) => {
         if (active === state.mkbActive) {
           return;
@@ -630,13 +641,23 @@
         state.mkbActive = active;
         pad.reset();
         padEvent(active ? "gamepadconnected" : "gamepaddisconnected", pad.gamepad(0, active));
-        log.info(active ? "on" : "off");
-        active ? toast("Mouse & keyboard on", "Press Esc to release the mouse.") : toast("Mouse & keyboard off", "Click the game to turn it back on.");
+        if (!active) {
+          for (const real of realPads()) {
+            window.dispatchEvent(new GamepadEvent("gamepadconnected", { gamepad: real }));
+          }
+        }
+        log.info(active ? "on" : "off", handedOver ? "(controller took over)" : "");
+        if (handedOver && !active) {
+          handedOver = false;
+          toast("Controller detected", "Mouse & keyboard paused. Click the game to switch back.");
+        } else if (!resumeAfterPanel) {
+          active ? toast("Mouse & keyboard on", "Press Esc to release the mouse.") : toast("Mouse & keyboard off", "Click the game to turn it back on.");
+        }
       };
       document.addEventListener("pointerlockchange", () => setActive(!!document.pointerLockElement && usable()));
       document.addEventListener("pointerlockerror", () => toast("Could not capture the mouse", "Click the game and try again."));
       const onStreamClick = (e) => {
-        if (usable() && !state.mkbActive && e.button === 0 && !e.target.closest("#seraphim-panel")) {
+        if (usable() && !state.mkbActive && e.button === 0 && !e.target.closest("#seraphim-panel, #seraphim-guide-entry")) {
           lock().catch((err) => log.warn("pointer lock failed", `${err?.name}: ${err?.message}`));
         }
       };
@@ -652,6 +673,23 @@
         document.removeEventListener("mousedown", onStreamClick, true);
         document.pointerLockElement && document.exitPointerLock();
         setActive(false);
+      });
+      bus.on("panel:opened", () => {
+        if (state.mkbActive && document.pointerLockElement) {
+          resumeAfterPanel = true;
+          document.exitPointerLock();
+        }
+      });
+      bus.on("panel:closed", () => {
+        if (!resumeAfterPanel) {
+          return;
+        }
+        lock().catch((err) => {
+          log.warn("could not recapture the mouse", `${err?.name}: ${err?.message}`);
+          toast("Click the game to keep playing");
+        }).finally(() => {
+          resumeAfterPanel = false;
+        });
       });
       bus.on("mkb:toggle", () => {
         if (!settings.get("mkbEnabled")) {
@@ -3208,11 +3246,16 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       this.#place();
       this.#updateEdges();
       this.#root.focus({ preventScroll: true });
+      this.#ctx.bus.emit("panel:opened", {});
     }
     close() {
-      this.#root?.remove();
+      if (!this.#root) {
+        return;
+      }
+      this.#root.remove();
       this.#root = null;
       this.#controls = [];
+      this.#ctx.bus.emit("panel:closed", {});
     }
     #build() {
       const header = h("header", { class: "sx-header" }, h("span", { class: "sx-title" }, "Seraphim"), h("span", { class: "sx-header-spacer" }), h("button", { type: "button", class: "sx-icon-button", title: "Close", "aria-label": "Close", onclick: () => this.close() }, icon("close")));
@@ -3441,7 +3484,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const binds = this.#ctx.settings.get("keybinds");
       const shortcut = (key, what) => h("div", { class: "sx-row sx-row-plain" }, h("kbd", null, key), h("span", null, what));
       return [
-        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.5.0"}`)),
+        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.5.1"}`)),
         h("h3", { class: "sx-group-title" }, "Shortcuts"),
         h("div", { class: "sx-group" }, ...[
           ["panel", "Open or close this panel"],
@@ -3520,12 +3563,12 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     const state = { peer: null, video: null, regions: [], capturingKey: false, nativeMkb: false, mkbActive: false };
     const registry = new FeatureRegistry;
     registry.add(userAgent, peerConnection, streamRequests, region, streamWatch, video, stats, shortcuts, mkb, settingsPanel(registry));
-    window.Seraphim = { version: "0.5.0", settings, registry, state, bus };
+    window.Seraphim = { version: "0.5.1", settings, registry, state, bus };
     registry.installAll({ win: window, settings, bus, state }).then((statuses) => {
       if (territory === "stuck") {
         registry.fail("region", "the browser did not keep the territory cookie; check that cookies are allowed for play.xbox.com");
       }
-      log.info(`v${"0.5.0"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
+      log.info(`v${"0.5.1"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
     });
   }
   if ((window.location.hostname === "play.xbox.com" || dev) && window.top === window) {

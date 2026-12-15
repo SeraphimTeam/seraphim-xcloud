@@ -72,12 +72,17 @@ class Flyout {
         this.#updateEdges();
         // focus the panel itself so Esc works, without a focus ring on the first tab
         this.#root.focus({ preventScroll: true });
+        this.#ctx.bus.emit('panel:opened', {});
     }
 
     close() {
-        this.#root?.remove();
+        if (!this.#root) {
+            return;
+        }
+        this.#root.remove();
         this.#root = null;
         this.#controls = [];
+        this.#ctx.bus.emit('panel:closed', {});
     }
 
     #build(): HTMLElement {

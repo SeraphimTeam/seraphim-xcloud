@@ -2,7 +2,7 @@ import { addStyle, domReady, h, hydrationCommitted } from '../core/dom';
 import type { Feature, FeatureContext, FeatureRegistry } from '../core/features';
 import { DEFAULTS, type Settings } from '../core/settings';
 import { button, checkGroup, comboBox, slider, toggleSwitch, type Control } from './controls';
-import { SECTIONS, type Applies, type Field } from './fields';
+import { SECTIONS, type Field } from './fields';
 import { icon, seraphimMark, type IconName } from './icons';
 import css from './panel.css' with { type: 'text' };
 
@@ -12,7 +12,6 @@ const TITLE_BAR_SLOT = '#title-bar [role=toolbar] > :last-child';
 const POSITION_KEY = 'Seraphim.Panel';
 const WIDTH = 400;
 const MARGIN = 12;
-const APPLIES_TAG: Partial<Record<Applies, string>> = { 'reload': 'Needs reload' };
 const TAB_HINT: Partial<Record<string, string>> = {
     stream: 'Changes apply when you start your next game.',
     region: 'The region applies to your next game; the bypass needs a reload.',
@@ -243,14 +242,12 @@ class Flyout {
         }
         this.#controls.set(field.key, control);
 
-        const tag = APPLIES_TAG[field.applies];
         return h('div', {
             class: 'sx-row', 'data-kind': field.kind, 'data-key': field.key,
             'data-changed': !same(value, DEFAULTS[field.key]) || undefined,
         },
             icon(field.icon, 'sx-row-icon'),
-            h('label', { class: 'sx-row-label', for: field.kind === 'multi' ? undefined : id }, field.label,
-                tag && h('span', { class: 'sx-tag', 'data-applies': field.applies }, tag)),
+            h('label', { class: 'sx-row-label', for: field.kind === 'multi' ? undefined : id }, field.label),
             control.el,
             field.note && h('div', { class: 'sx-row-note' }, field.note));
     }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Seraphim xCloud
 // @namespace    https://github.com/SeraphimTeam/seraphim-xcloud
-// @version      0.3.1
+// @version      0.3.2
 // @description  Stream quality, region, video filters and stats for Xbox Cloud Gaming
 // @author       SeraphimTeam
 // @license      MIT
@@ -1960,15 +1960,6 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
 
 #seraphim-panel .sx-row[data-changed] .sx-row-icon { color: var(--sx-accent); }
 
-#seraphim-panel .sx-tag {
-    padding: 0 6px;
-    border-radius: 10px;
-    background: rgba(252, 225, 0, 0.12);
-    color: #fce100;
-    font-size: 11px;
-    line-height: 16px;
-}
-
 #seraphim-panel .sx-hint {
     flex: 1;
     margin: 0 4px;
@@ -2266,7 +2257,6 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
   var POSITION_KEY = "Seraphim.Panel";
   var WIDTH = 400;
   var MARGIN = 12;
-  var APPLIES_TAG = { reload: "Needs reload" };
   var TAB_HINT = {
     stream: "Changes apply when you start your next game.",
     region: "The region applies to your next game; the bypass needs a reload."
@@ -2470,13 +2460,12 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
           break;
       }
       this.#controls.set(field.key, control);
-      const tag = APPLIES_TAG[field.applies];
       return h("div", {
         class: "sx-row",
         "data-kind": field.kind,
         "data-key": field.key,
         "data-changed": !same(value, DEFAULTS[field.key]) || undefined
-      }, icon(field.icon, "sx-row-icon"), h("label", { class: "sx-row-label", for: field.kind === "multi" ? undefined : id }, field.label, tag && h("span", { class: "sx-tag", "data-applies": field.applies }, tag)), control.el, field.note && h("div", { class: "sx-row-note" }, field.note));
+      }, icon(field.icon, "sx-row-icon"), h("label", { class: "sx-row-label", for: field.kind === "multi" ? undefined : id }, field.label), control.el, field.note && h("div", { class: "sx-row-note" }, field.note));
     }
     #reloadNotice() {
       const pending = SECTIONS.flatMap((s) => s.fields).filter((f) => f.applies === "reload" && !same(this.#ctx.settings.get(f.key), this.#initial[f.key]));
@@ -2513,7 +2502,7 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
       const failed = statuses.filter((s) => s.state === "failed");
       const shortcut = (key, what) => h("div", { class: "sx-row sx-row-plain" }, h("kbd", null, key), h("span", null, what));
       return [
-        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.3.1"}`)),
+        h("div", { class: "sx-about-hero" }, h("div", { class: "sx-about-name" }, "Seraphim xCloud"), h("div", { class: "sx-row-note" }, `Version ${"0.3.2"}`)),
         h("h3", { class: "sx-group-title" }, "Shortcuts"),
         h("div", { class: "sx-group" }, shortcut("Insert", "Open or close this panel"), shortcut("F9", "Show or hide stats"), shortcut("Esc", "Close this panel while it has focus")),
         h("h3", { class: "sx-group-title" }, failed.length ? `Features (${failed.length} failed)` : `Features (${statuses.length} running)`),
@@ -2595,12 +2584,12 @@ video[${VIDEO_ATTR}=hidden] { display: none !important; }
     const state = { peer: null, video: null, regions: [] };
     const registry = new FeatureRegistry;
     registry.add(peerConnection, streamRequests, region, streamWatch, video, stats, settingsPanel(registry));
-    window.Seraphim = { version: "0.3.1", settings, registry, state, bus };
+    window.Seraphim = { version: "0.3.2", settings, registry, state, bus };
     registry.installAll({ win: window, settings, bus, state }).then((statuses) => {
       if (territory === "stuck") {
         registry.fail("region", "the browser did not keep the territory cookie; check that cookies are allowed for play.xbox.com");
       }
-      log.info(`v${"0.3.1"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
+      log.info(`v${"0.3.2"}`, statuses.map((s) => `${s.id}:${s.state}`).join(" "));
     });
   }
   if ((window.location.hostname === "play.xbox.com" || dev) && window.top === window) {

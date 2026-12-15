@@ -253,15 +253,6 @@
 
 #seraphim-panel .sx-row[data-changed] .sx-row-icon { color: var(--sx-accent); }
 
-#seraphim-panel .sx-tag {
-    padding: 0 6px;
-    border-radius: 10px;
-    background: rgba(252, 225, 0, 0.12);
-    color: #fce100;
-    font-size: 11px;
-    line-height: 16px;
-}
-
 #seraphim-panel .sx-hint {
     flex: 1;
     margin: 0 4px;
